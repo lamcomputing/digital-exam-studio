@@ -47,7 +47,7 @@ function resolveWritableDataDir(): string {
     fs.accessSync(preferred, fs.constants.W_OK);
     return preferred;
   } catch {
-    const fallback = path.join(os.tmpdir(), 'ceq-inspera-portal-data');
+    const fallback = path.join(os.tmpdir(), 'digital-exam-portal-data');
     if (!fs.existsSync(fallback)) {
       fs.mkdirSync(fallback, { recursive: true });
     }
@@ -138,7 +138,7 @@ const SCAN_RESPONSE_SCHEMA = {
   properties: {
     title: {
       type: Type.STRING,
-      description: 'Clean Cambridge A2 Key Digital exam title derived from the page.',
+      description: 'Clean digital exam title derived from the page.',
     },
     skill: {
       type: Type.STRING,
@@ -165,7 +165,7 @@ const SCAN_RESPONSE_SCHEMA = {
           partNumber: { type: Type.INTEGER },
           rubricCode: {
             type: Type.STRING,
-            description: 'CEQ rubric identifier e.g. a2KeyRwPart1, a2KeyRwPart4, a2KeyRwPart6, a2KeyLPart1.',
+            description: 'Section rubric identifier e.g. demoRwPart1, demoRwPart4, demoRwPart6, demoLPart1.',
           },
           title: { type: Type.STRING },
           originalPaperInstruction: {
@@ -277,20 +277,20 @@ const SCAN_RESPONSE_SCHEMA = {
   required: ['title', 'skill', 'durationMinutes', 'overallConfidence', 'parts'],
 };
 
-const SCAN_SYSTEM_PROMPT = `You are a Cambridge English Assessment Digitization Engine specializing in Cambridge A2 Key (KET) paper-to-digital (ceq.inspera.com) conversion with precise visual stimulus cropping.
+const SCAN_SYSTEM_PROMPT = `You are a Digital Assessment Digitization Engine specializing in English exam paper-to-digital conversion with precise visual stimulus cropping.
 
 Analyze the uploaded exam page image or PDF carefully and extract all exam parts, questions, AND exact bounding boxes for visual stimuli into the structured JSON schema.
 
 CRITICAL CONVERSION RULES:
-1. Detect the Cambridge A2 Key task type accurately:
-   - Reading Part 1 (short notices/messages/signs with 3 options) -> type: "mcq_card_split", rubricCode: "a2KeyRwPart1"
-   - Reading Part 2 or Part 3 (longer passage + multiple choice questions) -> type: "split_mcq", rubricCode: "a2KeyRwPart2" or "a2KeyRwPart3"
-   - Reading Part 4 (multiple-choice cloze with numbered gaps) -> type: "split_cloze_mcq", rubricCode: "a2KeyRwPart4" (replace blanks in passageTemplate with {{gap:19}}, {{gap:20}}, etc.)
-   - Reading Part 5 (open cloze, write ONE word) -> type: "cloze_open", rubricCode: "a2KeyRwPart5" (replace blanks in passageTemplate with {{gap:25}}, {{gap:26}}, etc.)
-   - Writing Part 6 (short email/note, >= 25 words) -> type: "writing", rubricCode: "a2KeyRwPart6", minWords: 25
-   - Writing Part 7 (picture story, >= 35 words) -> type: "writing_pictures", rubricCode: "a2KeyRwPart7", minWords: 35
-   - Listening Part 1 / 3 / 4 -> type: "listening_mcq", rubricCode: "a2KeyLPart1"
-   - Listening Part 2 (gap-fill form) -> type: "listening_form", rubricCode: "a2KeyLPart2"
+1. Detect the exam task type accurately:
+   - Reading Part 1 (short notices/messages/signs with 3 options) -> type: "mcq_card_split", rubricCode: "demoRwPart1"
+   - Reading Part 2 or Part 3 (longer passage + multiple choice questions) -> type: "split_mcq", rubricCode: "demoRwPart2" or "demoRwPart3"
+   - Reading Part 4 (multiple-choice cloze with numbered gaps) -> type: "split_cloze_mcq", rubricCode: "demoRwPart4" (replace blanks in passageTemplate with {{gap:19}}, {{gap:20}}, etc.)
+   - Reading Part 5 (open cloze, write ONE word) -> type: "cloze_open", rubricCode: "demoRwPart5" (replace blanks in passageTemplate with {{gap:25}}, {{gap:26}}, etc.)
+   - Writing Part 6 (short email/note, >= 25 words) -> type: "writing", rubricCode: "demoRwPart6", minWords: 25
+   - Writing Part 7 (picture story, >= 35 words) -> type: "writing_pictures", rubricCode: "demoRwPart7", minWords: 35
+   - Listening Part 1 / 3 / 4 -> type: "listening_mcq", rubricCode: "demoLPart1"
+   - Listening Part 2 (gap-fill form) -> type: "listening_form", rubricCode: "demoLPart2"
 
 2. VISUAL BOUNDING BOX DETECTION (0..1000 NORMALIZED { ymin, xmin, ymax, xmax }):
    - This app AUTOMATICALLY CROPS original visual boxes directly from the scanned paper image so candidates see the real notice/sign/illustration rather than re-typed text!
@@ -308,7 +308,7 @@ CRITICAL CONVERSION RULES:
 4. AUTOMATIC PAPER-TO-DIGITAL INSTRUCTION SANITIZATION:
    - Record the original printed rubric in "originalPaperInstruction".
    - Remove ALL paper-only phrasing such as "Write your answers on your answer sheet", "Mark the correct letter A, B or C on your answer sheet", "Write the story on your answer sheet", "Transfer your answers to the separate answer sheet", "Use a pencil", etc.
-   - Replace with clean Cambridge Digital Inspera instructions (e.g. "For each question, choose the correct answer.", "For each question, write the correct answer. Write ONE word for each gap.", "Write 25 words or more.", "Look at the three pictures. Write the story shown in the pictures. Write 35 words or more.").
+   - Replace with clean digital exam instructions (e.g. "For each question, choose the correct answer.", "For each question, write the correct answer. Write ONE word for each gap.", "Write 25 words or more.", "Look at the three pictures. Write the story shown in the pictures. Write 35 words or more.").
    - List every removed paper phrase in "removedPaperInstructions".
 
 5. DO NOT include "A.", "B.", "C." inside option.text! Put the internal key ("A", "B", "C") in option.key and ONLY the pure choice text in option.text.
@@ -909,7 +909,7 @@ async function createApp() {
                     text: boundedScript,
                     speechMetadata: {
                       style:
-                        'Clear, natural British English listening exam narrator speaking at a steady pace for A2 learners',
+                        'Clear, natural British English listening exam narrator speaking at a steady pace for English learners',
                     },
                   },
                 ],
@@ -1006,7 +1006,7 @@ async function createApp() {
         res.json({
           exam: {
             ...cached.exam,
-            id: `ceq-scanned-${Date.now()}`,
+            id: `demo-scanned-${Date.now()}`,
             createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
           },
           overallConfidence: cached.overallConfidence,
@@ -1064,9 +1064,9 @@ async function createApp() {
                   },
                 },
                 {
-                  text: `Digitize this ENTIRE Cambridge A2 Key exam page (filename: "${
+                  text: `Digitize this ENTIRE English exam page (filename: "${
                     fileName || 'exam-page'
-                  }") into a complete CEQ Digital JSON structure. Extract EVERY numbered question, ALL multiple-choice options (A, B, C) and their correct answers, strip all paper-only answer-sheet instructions, and output accurate { ymin, xmin, ymax, xmax } (0..1000) bounding boxes in visualBox / storyPictureBoxes for EVERY notice, sign, message card, or story illustration panel.`,
+                  }") into a complete Digital Exam JSON structure. Extract EVERY numbered question, ALL multiple-choice options (A, B, C) and their correct answers, strip all paper-only answer-sheet instructions, and output accurate { ymin, xmin, ymax, xmax } (0..1000) bounding boxes in visualBox / storyPictureBoxes for EVERY notice, sign, message card, or story illustration panel.`,
                 },
               ],
             },
@@ -1229,7 +1229,7 @@ async function createApp() {
 
         return {
           partNumber,
-          rubricCode: p.rubricCode || `a2KeyPart${partNumber}`,
+          rubricCode: p.rubricCode || `demoPart${partNumber}`,
           title: p.title || `Part ${partNumber}`,
           originalPaperInstruction: p.originalPaperInstruction?.trim() || undefined,
           instruction: sanitized.cleaned,
@@ -1330,7 +1330,7 @@ async function createApp() {
           };
 
           const locPromptLines = [
-            'Locate exact tight bounding boxes (0..1000 integers: ymin, xmin, ymax, xmax, and 1-indexed pageNumber) on this Cambridge A2 Key exam document.',
+            'Locate exact tight bounding boxes (0..1000 integers: ymin, xmin, ymax, xmax, and 1-indexed pageNumber) on this exam document.',
           ];
           if (missingNoticeQuestions.length > 0) {
             locPromptLines.push(
@@ -1454,10 +1454,10 @@ async function createApp() {
       const skill = parsed.skill === 'listening' ? 'listening' : 'reading_writing';
 
       const draftExam: Exam = {
-        id: `ceq-scanned-${Date.now()}`,
+        id: `demo-scanned-${Date.now()}`,
         title:
           parsed.title?.trim() ||
-          `A2 Key Digital – ${fileName?.replace(/\.[^/.]+$/, '') || 'Scanned Test'}`,
+          `Digital Exam Demo – ${fileName?.replace(/\.[^/.]+$/, '') || 'Scanned Test'}`,
         skill,
         durationMinutes:
           typeof parsed.durationMinutes === 'number' && parsed.durationMinutes > 0
@@ -1527,7 +1527,7 @@ async function createApp() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`A2 Key Practice server listening on http://0.0.0.0:${PORT}`);
+    console.log(`Digital Exam Portal Demo server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

@@ -213,7 +213,7 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
       await runGeminiScan(
         sampleDataUrl,
         'image/png',
-        'Cambridge-A2-Key-Part1-Notices-Sample.png',
+        'Sample-Part1-Notices.png',
         [sampleDataUrl],
         0
       );
@@ -232,7 +232,7 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
       await runGeminiScan(
         sampleDataUrl,
         'image/png',
-        'Cambridge-A2-Key-Part7-3Pictures-Sample.png',
+        'Sample-Part7-3Pictures.png',
         [sampleDataUrl],
         0
       );
@@ -546,7 +546,7 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
               Scan đề thi giấy &amp; Tự động cắt ảnh minh họa (Part 1 / Part 7)
             </h2>
             <p className="text-sm text-slate-600 max-w-xl mx-auto leading-relaxed">
-              Tải lên ảnh chụp trang đề Cambridge A2 Key (PNG, JPG, WEBP) hoặc PDF. Gemini Vision sẽ
+              Tải lên ảnh chụp trang đề thi giấy (PNG, JPG, WEBP) hoặc PDF. Gemini Vision sẽ
               tự động bóc tách câu hỏi, lọc chỉ dẫn thi giấy,{' '}
               <strong className="text-[#14213D]">
                 tự động khoanh vùng và cắt trực tiếp ảnh gốc của các Notice (Part 1) hoặc 3 bức

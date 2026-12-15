@@ -176,7 +176,7 @@ export const AdminExamsTab: React.FC<AdminExamsTabProps> = ({
             onClick={() =>
               downloadJsonFile(
                 exams,
-                `ceq-exam-bank-${new Date().toISOString().slice(0, 10)}.json`
+                `digital-exam-portal-bank-${new Date().toISOString().slice(0, 10)}.json`
               )
             }
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition whitespace-nowrap cursor-pointer"

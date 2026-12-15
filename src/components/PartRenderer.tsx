@@ -28,9 +28,9 @@ interface PartRendererProps {
 }
 
 /**
- * Authentic CEQ Inspera right-margin bookmark flag button (fa-bookmark-o equivalent).
+ * Right-margin bookmark flag button.
  */
-const CeqBookmarkButton: React.FC<{
+const PortalBookmarkButton: React.FC<{
   questionNumber: number;
   isFlagged: boolean;
   onToggle: () => void;
@@ -47,7 +47,7 @@ const CeqBookmarkButton: React.FC<{
     className={`inline-flex items-center justify-center w-8 h-8 rounded-md border transition shrink-0 cursor-pointer ${
       isFlagged
         ? 'bg-amber-300 text-slate-950 border-amber-500'
-        : 'ceq-option ceq-muted hover:opacity-100'
+        : 'portal-option portal-muted hover:opacity-100'
     }`}
   >
     <Bookmark
@@ -59,15 +59,15 @@ const CeqBookmarkButton: React.FC<{
 );
 
 /**
- * Authentic CEQ Inspera Question Order Number Badge (span.order-number).
+ * Question Order Number Badge.
  */
-const CeqOrderBadge: React.FC<{
+const PortalOrderBadge: React.FC<{
   number: number;
   active: boolean;
 }> = ({ number, active }) => (
   <span
     className={`inline-flex items-center justify-center min-w-[28px] h-7 px-1.5 rounded border font-mono tabular-nums text-xs font-bold shrink-0 transition ${
-      active ? 'ceq-order-badge-active' : 'ceq-order-badge'
+      active ? 'portal-order-badge-active' : 'portal-order-badge'
     }`}
   >
     {number}
@@ -75,10 +75,9 @@ const CeqOrderBadge: React.FC<{
 );
 
 /**
- * Cambridge Digital (Inspera CEQ) MCQ option list:
- * Strictly hides A/B/C letter prefixes before choices (ul.vertical).
+ * Clean MCQ option list without A/B/C letter prefixes before choices.
  */
-const CeqRadioOptions: React.FC<{
+const PortalRadioOptions: React.FC<{
   question: ExamQuestion;
   selectedKey: string;
   onSelect: (key: string) => void;
@@ -97,7 +96,7 @@ const CeqRadioOptions: React.FC<{
           <label
             key={opt.key}
             className={`flex items-start gap-2.5 sm:gap-3 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-md border cursor-pointer transition text-sm sm:text-base ${
-              isSelected ? 'ceq-option-selected font-semibold' : 'ceq-option'
+              isSelected ? 'portal-option-selected font-semibold' : 'portal-option'
             }`}
           >
             <input
@@ -203,7 +202,7 @@ const FreeFormAudioBlockCard: React.FC<{
   };
 
   return (
-    <div className="ceq-subtle border rounded-lg p-3.5 sm:p-4 space-y-2.5">
+    <div className="portal-subtle border rounded-lg p-3.5 sm:p-4 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Volume2 className="w-4 h-4 text-[#4338CA] shrink-0" aria-hidden="true" />
@@ -218,7 +217,7 @@ const FreeFormAudioBlockCard: React.FC<{
               type="button"
               disabled={isLoading}
               onClick={handlePlayTts}
-              className="ceq-btn-primary inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-display font-bold whitespace-nowrap cursor-pointer disabled:opacity-50"
+              className="portal-btn-primary inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-display font-bold whitespace-nowrap cursor-pointer disabled:opacity-50"
             >
               {isLoading && <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />}
               Nghe Audio
@@ -295,9 +294,9 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
 
     const leftContent = (
       <div className="space-y-2.5 sm:space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-300/50 pb-1.5 sm:pb-2 text-xs font-semibold ceq-muted">
+        <div className="flex items-center justify-between border-b border-slate-300/50 pb-1.5 sm:pb-2 text-xs font-semibold portal-muted">
           <div className="flex items-center gap-2">
-            <CeqOrderBadge number={activeQ.number} active />
+            <PortalOrderBadge number={activeQ.number} active />
             <span className="font-display font-bold tracking-wide uppercase">
               {activeQ.cardTitle || `Notice ${activeQ.number}`}
             </span>
@@ -307,7 +306,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
           </span>
         </div>
 
-        <div className="ceq-subtle border rounded-lg p-3.5 sm:p-5">
+        <div className="portal-subtle border rounded-lg p-3.5 sm:p-5">
           {activeQ.cardImageDataUrl ? (
             <div className="flex justify-center">
               <div className="inline-block bg-white p-1.5 sm:p-2 rounded-md border border-slate-200">
@@ -331,19 +330,19 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
       <div id={`question-card-${activeQ.number}`} className="space-y-3 sm:space-y-4">
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-start gap-2">
-            <CeqOrderBadge number={activeQ.number} active />
+            <PortalOrderBadge number={activeQ.number} active />
             <h3 className="font-display font-bold text-sm sm:text-base leading-snug pt-0.5">
               {activeQ.prompt || `Choose the correct answer for notice ${activeQ.number}.`}
             </h3>
           </div>
-          <CeqBookmarkButton
+          <PortalBookmarkButton
             questionNumber={activeQ.number}
             isFlagged={Boolean(flagged[activeQ.id])}
             onToggle={() => onToggleFlag(activeQ.id)}
           />
         </div>
 
-        <CeqRadioOptions
+        <PortalRadioOptions
           question={activeQ}
           selectedKey={answers[activeQ.id] || ''}
           onSelect={(key) => onSelectAnswer(activeQ.id, key)}
@@ -362,7 +361,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
     );
   }
 
-  // 2. Reading Part 2 & Part 3: Passage on Left + CEQ Accordion MCQ on Right
+  // 2. Reading Part 2 & Part 3: Passage on Left + Accordion MCQ on Right
   if (part.type === 'split_mcq') {
     const leftContent = (
       <article className="space-y-4 leading-[1.78] max-w-[65ch]">
@@ -377,7 +376,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
               <div
                 key={bIdx}
                 className={
-                  block.heading ? 'ceq-subtle border rounded-lg p-4 space-y-2.5' : 'space-y-4'
+                  block.heading ? 'portal-subtle border rounded-lg p-4 space-y-2.5' : 'space-y-4'
                 }
               >
                 {block.heading && (
@@ -414,10 +413,10 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-2.5">
-                  <CeqOrderBadge number={q.number} active={isFocused} />
+                  <PortalOrderBadge number={q.number} active={isFocused} />
                   <h3 className="font-display font-bold leading-snug pt-0.5">{q.prompt}</h3>
                 </div>
-                <CeqBookmarkButton
+                <PortalBookmarkButton
                   questionNumber={q.number}
                   isFlagged={Boolean(flagged[q.id])}
                   onToggle={() => onToggleFlag(q.id)}
@@ -434,7 +433,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
                   </div>
                 </div>
               )}
-              <CeqRadioOptions
+              <PortalRadioOptions
                 question={q}
                 selectedKey={answers[q.id] || ''}
                 onSelect={(key) => {
@@ -492,9 +491,9 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
                 aria-label={`Chọn chỗ trống số ${seg.num}`}
                 className={`inline-flex items-center gap-1 mx-1 px-2 py-0.5 rounded border font-mono text-xs font-bold align-baseline transition cursor-pointer ${
                   selectedText
-                    ? 'ceq-gap-filled'
+                    ? 'portal-gap-filled'
                     : 'bg-amber-100 text-slate-950 border-amber-400 hover:bg-amber-200'
-                } ${isSelectedGap ? 'ceq-subq-active' : ''}`}
+                } ${isSelectedGap ? 'portal-subq-active' : ''}`}
               >
                 <span>[{seg.num}]</span>
                 {selectedText && <span className="font-sans font-semibold">{selectedText}</span>}
@@ -509,19 +508,19 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-slate-300/50">
           <div className="flex items-center gap-2.5">
-            <CeqOrderBadge number={activeQ.number} active />
+            <PortalOrderBadge number={activeQ.number} active />
             <h3 className="font-display font-bold text-base leading-tight">
               Question {activeQ.number}
             </h3>
           </div>
-          <CeqBookmarkButton
+          <PortalBookmarkButton
             questionNumber={activeQ.number}
             isFlagged={Boolean(flagged[activeQ.id])}
             onToggle={() => onToggleFlag(activeQ.id)}
           />
         </div>
 
-        <CeqRadioOptions
+        <PortalRadioOptions
           question={activeQ}
           selectedKey={answers[activeQ.id] || ''}
           onSelect={(key) => onSelectAnswer(activeQ.id, key)}
@@ -547,7 +546,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
     const segments = parseGapSegments(part.passageTemplate || '');
 
     return (
-      <div className="flex-1 overflow-y-auto ceq-surface px-6 sm:px-10 py-8">
+      <div className="flex-1 overflow-y-auto portal-surface px-6 sm:px-10 py-8">
         <div className="max-w-3xl mx-auto space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-300/50 pb-4">
             <div>
@@ -557,7 +556,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
                 </h2>
               )}
               {part.passageHeaderMeta && (
-                <p className="text-xs font-mono ceq-muted mt-1">{part.passageHeaderMeta}</p>
+                <p className="text-xs font-mono portal-muted mt-1">{part.passageHeaderMeta}</p>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -571,7 +570,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-xs font-mono font-bold transition cursor-pointer ${
                     flagged[q.id]
                       ? 'bg-amber-300 text-slate-950 border-amber-500'
-                      : 'ceq-option ceq-muted'
+                      : 'portal-option portal-muted'
                   }`}
                 >
                   <Bookmark
@@ -595,7 +594,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
               const val = answers[q.id] || '';
               return (
                 <span key={idx} className="inline-flex items-center mx-1 align-baseline">
-                  <span className="text-xs font-mono font-bold ceq-muted mr-1">({q.number})</span>
+                  <span className="text-xs font-mono font-bold portal-muted mr-1">({q.number})</span>
                   <input
                     type="text"
                     value={val}
@@ -606,7 +605,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
                       const cleaned = e.target.value.replace(/\s+/g, '');
                       onSelectAnswer(q.id, cleaned);
                     }}
-                    className="ceq-input w-28 px-2.5 py-0.5 border-2 rounded text-center font-semibold outline-none focus:border-[#4338CA]"
+                    className="portal-input w-28 px-2.5 py-0.5 border-2 rounded text-center font-semibold outline-none focus:border-[#4338CA]"
                   />
                 </span>
               );
@@ -630,16 +629,16 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <CeqOrderBadge number={q.number} active />
+            <PortalOrderBadge number={q.number} active />
             <h2 className="font-display font-bold text-base">Question {q.number}</h2>
           </div>
-          <CeqBookmarkButton
+          <PortalBookmarkButton
             questionNumber={q.number}
             isFlagged={Boolean(flagged[q.id])}
             onToggle={() => onToggleFlag(q.id)}
           />
         </div>
-        <div className="ceq-subtle border rounded-lg p-4 whitespace-pre-line leading-[1.75]">
+        <div className="portal-subtle border rounded-lg p-4 whitespace-pre-line leading-[1.75]">
           {q.prompt}
         </div>
         {part.type === 'writing_pictures' &&
@@ -683,7 +682,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
           <label htmlFor={`writing-area-${q.id}`} className="font-display font-bold text-sm">
             Trình soạn thảo bài viết (Writing Editor)
           </label>
-          <span className="text-xs ceq-muted font-mono tabular-nums">
+          <span className="text-xs portal-muted font-mono tabular-nums">
             Tối thiểu: {minWords} words
           </span>
         </div>
@@ -696,7 +695,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
           onFocus={() => onFocusQuestion(q.number)}
           onChange={(e) => onSelectAnswer(q.id, e.target.value)}
           placeholder="Write your answer here..."
-          className="ceq-input flex-1 w-full min-h-[260px] border rounded-md p-4 leading-relaxed outline-none resize-none focus:border-[#4338CA]"
+          className="portal-input flex-1 w-full min-h-[260px] border rounded-md p-4 leading-relaxed outline-none resize-none focus:border-[#4338CA]"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -716,7 +715,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
             ) : (
               <>
                 <AlertCircle className="w-4 h-4 text-amber-500" aria-hidden="true" />
-                <span className="ceq-muted">
+                <span className="portal-muted">
                   Cần thêm {minWords - wc} từ để đạt chuẩn {minWords} từ
                 </span>
               </>
@@ -743,7 +742,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
   // 7a. Listening MCQ
   if (part.type === 'listening_mcq') {
     return (
-      <div className="flex-1 overflow-y-auto ceq-surface px-6 sm:px-10 py-6">
+      <div className="flex-1 overflow-y-auto portal-surface px-6 sm:px-10 py-6">
         <div className="max-w-3xl mx-auto divide-y divide-slate-300/50 pb-6">
           {part.questions.map((q) => {
             const isFocused = activeQuestionNumber === q.number;
@@ -756,10 +755,10 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-2.5">
-                    <CeqOrderBadge number={q.number} active={isFocused} />
+                    <PortalOrderBadge number={q.number} active={isFocused} />
                     <h3 className="font-display font-bold pt-0.5">{q.prompt}</h3>
                   </div>
-                  <CeqBookmarkButton
+                  <PortalBookmarkButton
                     questionNumber={q.number}
                     isFlagged={Boolean(flagged[q.id])}
                     onToggle={() => onToggleFlag(q.id)}
@@ -776,7 +775,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
                     </div>
                   </div>
                 )}
-                <CeqRadioOptions
+                <PortalRadioOptions
                   question={q}
                   selectedKey={answers[q.id] || ''}
                   onSelect={(key) => {
@@ -804,8 +803,8 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
           }));
 
     return (
-      <div className="flex-1 overflow-y-auto ceq-surface px-6 sm:px-10 py-6">
-        <div className="ceq-subtle border rounded-lg p-6 sm:p-8 max-w-3xl mx-auto space-y-4">
+      <div className="flex-1 overflow-y-auto portal-surface px-6 sm:px-10 py-6">
+        <div className="portal-subtle border rounded-lg p-6 sm:p-8 max-w-3xl mx-auto space-y-4">
           {part.formTitle && (
             <h2 className="font-display text-lg font-extrabold text-center border-b border-slate-300/50 pb-3">
               {part.formTitle}
@@ -832,12 +831,12 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
                           placeholder={`(${row.number})`}
                           onFocus={() => row.number && onFocusQuestion(row.number)}
                           onChange={(e) => onSelectAnswer(row.qId!, e.target.value)}
-                          className="ceq-input w-36 px-2.5 py-1 border-2 rounded font-semibold outline-none focus:border-[#4338CA]"
+                          className="portal-input w-36 px-2.5 py-1 border-2 rounded font-semibold outline-none focus:border-[#4338CA]"
                         />
                         {row.suffix && <span>{row.suffix}</span>}
                       </div>
                       {row.number && (
-                        <CeqBookmarkButton
+                        <PortalBookmarkButton
                           questionNumber={row.number}
                           isFlagged={Boolean(flagged[row.qId])}
                           onToggle={() => onToggleFlag(row.qId!)}
@@ -854,7 +853,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
     );
   }
 
-  // 8. Free-Form Custom Part (Single or 2-Column Inspera Split Layout)
+  // 8. Free-Form Custom Part (Single or 2-Column Split Layout)
   if (part.type === 'free_form') {
     const blocks: FreeFormBlock[] =
       part.blocks && part.blocks.length > 0
@@ -876,14 +875,14 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
                 {blk.title}
               </h2>
             )}
-            {blk.content && <p className="text-sm ceq-muted leading-relaxed">{blk.content}</p>}
+            {blk.content && <p className="text-sm portal-muted leading-relaxed">{blk.content}</p>}
           </div>
         );
       }
 
       if (blk.type === 'passage') {
         return (
-          <article key={blk.id} className="ceq-subtle border rounded-lg p-4 sm:p-5 space-y-2.5">
+          <article key={blk.id} className="portal-subtle border rounded-lg p-4 sm:p-5 space-y-2.5">
             {blk.title && (
               <h3 className="font-display font-bold text-base tracking-tight">{blk.title}</h3>
             )}
@@ -896,9 +895,9 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
 
       if (blk.type === 'image') {
         return (
-          <figure key={blk.id} className="ceq-subtle border rounded-lg p-3.5 sm:p-4 space-y-2">
+          <figure key={blk.id} className="portal-subtle border rounded-lg p-3.5 sm:p-4 space-y-2">
             {blk.title && (
-              <div className="font-display font-bold text-xs uppercase tracking-wide ceq-muted">
+              <div className="font-display font-bold text-xs uppercase tracking-wide portal-muted">
                 {blk.title}
               </div>
             )}
@@ -913,12 +912,12 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="py-6 text-center text-xs ceq-muted border border-dashed rounded">
+              <div className="py-6 text-center text-xs portal-muted border border-dashed rounded">
                 Chưa có hình ảnh đính kèm
               </div>
             )}
             {blk.caption && (
-              <figcaption className="text-xs ceq-muted text-center">{blk.caption}</figcaption>
+              <figcaption className="text-xs portal-muted text-center">{blk.caption}</figcaption>
             )}
           </figure>
         );
@@ -961,12 +960,12 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
           >
             <div className="flex items-start justify-between gap-2.5">
               <div className="flex items-start gap-2.5">
-                <CeqOrderBadge number={q.number} active={isFocused} />
+                <PortalOrderBadge number={q.number} active={isFocused} />
                 <p className="font-display font-bold text-sm sm:text-base leading-snug pt-0.5 whitespace-pre-line">
                   {q.prompt || `Question ${q.number}`}
                 </p>
               </div>
-              <CeqBookmarkButton
+              <PortalBookmarkButton
                 questionNumber={q.number}
                 isFlagged={Boolean(flagged[q.id])}
                 onToggle={() => onToggleFlag(q.id)}
@@ -979,9 +978,9 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
                 onFocus={() => onFocusQuestion(q.number)}
                 onChange={(e) => onSelectAnswer(q.id, e.target.value)}
                 placeholder="Write your response here..."
-                className="ceq-input w-full border rounded-md p-3 text-sm sm:text-base leading-relaxed outline-none focus:border-[#4338CA]"
+                className="portal-input w-full border rounded-md p-3 text-sm sm:text-base leading-relaxed outline-none focus:border-[#4338CA]"
               />
-              <div className="flex items-center justify-between text-xs font-mono tabular-nums ceq-muted">
+              <div className="flex items-center justify-between text-xs font-mono tabular-nums portal-muted">
                 <span>Words: {wc}</span>
                 <span className={meetsMin ? 'text-teal-600 font-bold' : ''}>
                   {meetsMin ? (
@@ -1012,12 +1011,12 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
           >
             <div className="flex items-start justify-between gap-2.5">
               <div className="flex items-start gap-2.5">
-                <CeqOrderBadge number={q.number} active={isFocused} />
+                <PortalOrderBadge number={q.number} active={isFocused} />
                 <p className="font-display font-bold text-sm sm:text-base leading-snug pt-0.5">
                   {q.prompt || `Question ${q.number}`}
                 </p>
               </div>
-              <CeqBookmarkButton
+              <PortalBookmarkButton
                 questionNumber={q.number}
                 isFlagged={Boolean(flagged[q.id])}
                 onToggle={() => onToggleFlag(q.id)}
@@ -1031,7 +1030,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
                 onChange={(e) => onSelectAnswer(q.id, e.target.value)}
                 aria-label={`Nhập câu trả lời câu ${q.number}`}
                 placeholder="Nhập câu trả lời..."
-                className="ceq-input w-full sm:max-w-md px-3 py-2 border-2 rounded-md text-sm sm:text-base font-semibold outline-none focus:border-[#4338CA]"
+                className="portal-input w-full sm:max-w-md px-3 py-2 border-2 rounded-md text-sm sm:text-base font-semibold outline-none focus:border-[#4338CA]"
               />
             </div>
           </div>
@@ -1048,18 +1047,18 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
         >
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-start gap-2.5">
-              <CeqOrderBadge number={q.number} active={isFocused} />
+              <PortalOrderBadge number={q.number} active={isFocused} />
               <p className="font-display font-bold text-sm sm:text-base leading-snug pt-0.5">
                 {q.prompt || `Question ${q.number}`}
               </p>
             </div>
-            <CeqBookmarkButton
+            <PortalBookmarkButton
               questionNumber={q.number}
               isFlagged={Boolean(flagged[q.id])}
               onToggle={() => onToggleFlag(q.id)}
             />
           </div>
-          <CeqRadioOptions
+          <PortalRadioOptions
             question={q}
             selectedKey={answers[q.id] || ''}
             onSelect={(key) => {
@@ -1093,7 +1092,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
     }
 
     return (
-      <div className="flex-1 overflow-y-auto ceq-surface px-4 sm:px-8 py-5 sm:py-6">
+      <div className="flex-1 overflow-y-auto portal-surface px-4 sm:px-8 py-5 sm:py-6">
         <div className="max-w-3xl mx-auto space-y-6">
           {blocks.map((b) => renderFreeFormBlock(b))}
         </div>

@@ -347,7 +347,7 @@ export function reorderPartQuestionsAndSync(
 }
 
 /**
- * Single `− N +` question stepper action for any Part (both Cambridge Templates and Free-Form).
+ * Single `− N +` question stepper action for any Part (both Standard Templates and Free-Form).
  * - delta = +1: appends 1 properly typed question (and syncs Cloze gap / Form row / Free-Form block)
  * - delta = -1: removes the last question (keeping at least 1 question in non-empty parts)
  * Automatically renumbers all questions sequentially across the exam.

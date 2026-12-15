@@ -82,7 +82,7 @@ export const GuestHome: React.FC<GuestHomeProps> = ({
 
   return (
     <div className="min-h-[100dvh] bg-[#F4F6F9] text-[#14213D] flex flex-col">
-      <div className="inspera-ribbon shrink-0" />
+      <div className="portal-ribbon shrink-0" />
 
       {/* Slim Candidate Header (44px) */}
       <header className="bg-[#14213D] text-white h-11 px-4 sm:px-6 flex items-center justify-between gap-3 border-b border-slate-800">
@@ -168,7 +168,7 @@ export const GuestHome: React.FC<GuestHomeProps> = ({
           </div>
         </div>
 
-        {/* Minimalist Inspera Exam Cards */}
+        {/* Minimalist Exam Cards */}
         <section aria-label="Danh sách bộ đề thi" className="grid sm:grid-cols-2 gap-4">
           {filteredExams.map((exam) => {
             const totalQuestions = getAllQuestions(exam).length;
@@ -178,7 +178,7 @@ export const GuestHome: React.FC<GuestHomeProps> = ({
             return (
               <article
                 key={exam.id}
-                className="bg-white border border-[#D5DDE7] rounded-xl overflow-hidden inspera-card flex flex-col justify-between hover:border-[#4338CA] transition"
+                className="bg-white border border-[#D5DDE7] rounded-xl overflow-hidden portal-card flex flex-col justify-between hover:border-[#4338CA] transition"
               >
                 <div className={`h-1 w-full ${isListening ? 'bg-amber-500' : 'bg-[#4338CA]'}`} />
 

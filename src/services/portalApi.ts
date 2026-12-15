@@ -1,6 +1,6 @@
 import type { Exam, ScanResponsePayload, ScoreReport } from '../types/exam';
 
-const ADMIN_TOKEN_STORAGE_KEY = 'a2key_admin_token';
+const ADMIN_TOKEN_STORAGE_KEY = 'portal_admin_token';
 
 export function getStoredAdminToken(): string | null {
   try {

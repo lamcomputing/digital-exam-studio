@@ -147,7 +147,7 @@ export interface ScoreReport {
   skill: ExamSkill;
   score: number;
   maxScore: number;
-  scale: number; // Cambridge English Scale 100 - 150
+  scale: number; // Normalized Score Scale 100 - 150
   cefr: string;
   durationSpentSec?: number;
   isLate?: boolean;

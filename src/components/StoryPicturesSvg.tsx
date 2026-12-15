@@ -1,7 +1,7 @@
 import React from 'react';
 
 /**
- * Clean editorial Cambridge A2 Key Writing Part 7 three-panel story sequence:
+ * Clean editorial Writing Part 7 three-panel story sequence:
  * Panel 1: Waking up late & looking at the alarm clock
  * Panel 2: Opening an empty refrigerator in surprise
  * Panel 3: Enjoying breakfast together at a sunny café
@@ -10,7 +10,7 @@ export const StoryPicturesSvg: React.FC = () => {
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       {/* Panel 1 */}
-      <figure className="ceq-subtle border rounded-lg p-3 flex flex-col gap-2">
+      <figure className="portal-subtle border rounded-lg p-3 flex flex-col gap-2">
         <div className="aspect-[4/3] w-full rounded border border-slate-300/80 bg-white overflow-hidden">
           <svg
             viewBox="0 0 240 180"
@@ -47,13 +47,13 @@ export const StoryPicturesSvg: React.FC = () => {
             <text x="18" y="22" textAnchor="middle" fill="#ffffff" fontSize="12" fontWeight="700">1</text>
           </svg>
         </div>
-        <figcaption className="text-xs ceq-muted text-center font-medium">
+        <figcaption className="text-xs portal-muted text-center font-medium">
           1. Waking up late at 9:15
         </figcaption>
       </figure>
 
       {/* Panel 2 */}
-      <figure className="ceq-subtle border rounded-lg p-3 flex flex-col gap-2">
+      <figure className="portal-subtle border rounded-lg p-3 flex flex-col gap-2">
         <div className="aspect-[4/3] w-full rounded border border-slate-300/80 bg-white overflow-hidden">
           <svg
             viewBox="0 0 240 180"
@@ -88,13 +88,13 @@ export const StoryPicturesSvg: React.FC = () => {
             <text x="18" y="22" textAnchor="middle" fill="#ffffff" fontSize="12" fontWeight="700">2</text>
           </svg>
         </div>
-        <figcaption className="text-xs ceq-muted text-center font-medium">
+        <figcaption className="text-xs portal-muted text-center font-medium">
           2. Finding an empty fridge
         </figcaption>
       </figure>
 
       {/* Panel 3 */}
-      <figure className="ceq-subtle border rounded-lg p-3 flex flex-col gap-2">
+      <figure className="portal-subtle border rounded-lg p-3 flex flex-col gap-2">
         <div className="aspect-[4/3] w-full rounded border border-slate-300/80 bg-white overflow-hidden">
           <svg
             viewBox="0 0 240 180"
@@ -129,7 +129,7 @@ export const StoryPicturesSvg: React.FC = () => {
             <text x="18" y="22" textAnchor="middle" fill="#ffffff" fontSize="12" fontWeight="700">3</text>
           </svg>
         </div>
-        <figcaption className="text-xs ceq-muted text-center font-medium">
+        <figcaption className="text-xs portal-muted text-center font-medium">
           3. Enjoying breakfast at a café
         </figcaption>
       </figure>

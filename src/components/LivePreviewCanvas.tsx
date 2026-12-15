@@ -27,6 +27,7 @@ import type {
 } from '../types/exam';
 import { AudioSourceEditor } from './AudioSourceEditor';
 import { StoryPicturesSvg } from './StoryPicturesSvg';
+import { APP_BADGE } from '../config/brand';
 
 export type BuilderCropTarget =
   | { kind: 'question'; partIdx: number; qIdx: number; label: string }
@@ -34,9 +35,9 @@ export type BuilderCropTarget =
   | { kind: 'story_replace'; partIdx: number; imgIdx: number; label: string }
   | { kind: 'freeform_block'; partIdx: number; blockId: string; label: string };
 
-export const DRAG_NEW_BLOCK_MIME = 'application/x-ceq-new-block';
-export const DRAG_MOVE_BLOCK_MIME = 'application/x-ceq-move-block';
-export const DRAG_MOVE_QUESTION_MIME = 'application/x-ceq-move-question';
+export const DRAG_NEW_BLOCK_MIME = 'application/x-portal-new-block';
+export const DRAG_MOVE_BLOCK_MIME = 'application/x-portal-move-block';
+export const DRAG_MOVE_QUESTION_MIME = 'application/x-portal-move-question';
 
 export interface DragNewBlockPayload {
   blockType: FreeFormBlockType;
@@ -194,7 +195,7 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
     });
   };
 
-  // --- Shared Inline WYSIWYG Question Editor Card (looks like real Inspera question!) ---
+  // --- Shared Inline WYSIWYG Question Editor Card ---
   const renderInlineQuestion = (
     q: ExamQuestion,
     qIdx: number,
@@ -271,7 +272,7 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
               : 'border-slate-200/80 bg-white hover:border-slate-300'
         }`}
       >
-        {/* Question Header Row: Grip + Auto-numbered Inspera Badge + Inline Prompt + Hover Actions */}
+        {/* Question Header Row: Grip + Auto-numbered Badge + Inline Prompt + Hover Actions */}
         <div className="flex items-start gap-2">
           {(options?.draggable || options?.isFreeForm) && (
             <span
@@ -422,7 +423,7 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
           </div>
         )}
 
-        {/* MCQ / True-False Options Directly Styled as Inspera Radio Rows */}
+        {/* MCQ / True-False Options Directly Styled as Radio Rows */}
         {isMcq && (
           <div className="space-y-1.5 pl-0 sm:pl-9">
             {opts.map((opt, optIdx) => {
@@ -1318,7 +1319,7 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
                 Khung làm bài viết của thí sinh (Xem trước)
               </div>
               <div className="flex-1 min-h-[260px] rounded-md border border-slate-300 bg-white p-4 text-sm text-slate-400">
-                Thí sinh sẽ nhập bài viết tại đây (tự động đếm từ theo chuẩn Cambridge A2 Key)...
+                Thí sinh sẽ nhập bài viết tại đây (tự động đếm từ theo yêu cầu tối thiểu)...
               </div>
             </div>
             <div className="flex items-center justify-between text-xs font-mono text-slate-500">
@@ -1509,13 +1510,13 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
   return (
     <div
       data-testid="live-preview-canvas"
-      className="bg-white border border-[#D5DDE7] rounded-xl overflow-hidden flex flex-col inspera-card"
+      className="bg-white border border-[#D5DDE7] rounded-xl overflow-hidden flex flex-col portal-card"
     >
-      {/* 1. Authentic Inspera Dark Header (Inline Editable Title) */}
+      {/* 1. Dark Header (Inline Editable Title) */}
       <div className="bg-[#14213D] text-white h-11 px-3 sm:px-4 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <span className="px-1.5 py-0.5 rounded bg-[#4338CA] font-display font-black text-[11px] shrink-0">
-            A2
+            {APP_BADGE}
           </span>
           <input
             type="text"
@@ -1532,7 +1533,7 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
         </div>
       </div>
 
-      {/* 2. Authentic Inspera Rubric Bar (Inline Editable Part Title + Instruction + Free-Form Layout Switch) */}
+      {/* 2. Rubric Bar (Inline Editable Part Title + Instruction + Free-Form Layout Switch) */}
       <div className="bg-[#F8FAFC] border-b border-slate-200 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex-1 min-w-[200px] space-y-0.5">
           <div className="flex items-center gap-2">
@@ -1606,10 +1607,10 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
         )}
       </div>
 
-      {/* 3. Live Editable Inspera Workspace */}
+      {/* 3. Live Editable Exam Workspace */}
       {renderPartWorkspace()}
 
-      {/* 4. Authentic Inspera Bottom Navigation Strip (Live Synced with Parts & Questions!) */}
+      {/* 4. Bottom Navigation Strip (Live Synced with Parts & Questions!) */}
       <div className="bg-[#F8FAFC] border-t border-slate-200 px-3 sm:px-4 h-11 flex items-center gap-2 overflow-x-auto shrink-0">
         {exam.parts.map((p, idx) => {
           const isCurrent = idx === partIdx;

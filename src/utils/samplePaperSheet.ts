@@ -1,5 +1,5 @@
 /**
- * Generates a realistic, high-contrast Cambridge A2 Key Reading Part 1 paper exam page
+ * Generates a realistic, high-contrast Reading Part 1 paper exam page
  * as a PNG data URL so demo testers can test the live Gemini Vision Scan pipeline
  * with a single click without preparing an external scan image.
  */
@@ -24,7 +24,7 @@ export function generateSamplePaperExamPng(): string {
   // Header band
   ctx.fillStyle = '#0f172a';
   ctx.font = 'bold 26px Georgia, serif';
-  ctx.fillText('CAMBRIDGE ENGLISH — A2 KEY (PAPER-BASED SAMPLE)', 72, 92);
+  ctx.fillText('DIGITAL EXAM PORTAL DEMO (PAPER-BASED SAMPLE)', 72, 92);
 
   ctx.fillStyle = '#334155';
   ctx.font = 'bold 22px Arial, sans-serif';
@@ -164,7 +164,7 @@ export function generateSamplePaperExamPng(): string {
 }
 
 /**
- * Generates a realistic Cambridge A2 Key Writing Part 7 paper exam sheet with
+ * Generates a realistic Writing Part 7 paper exam sheet with
  * 3 distinct illustrated story picture panels so testers can verify automatic
  * 3-picture cropping + paper rubric sanitization in 1 click.
  */
@@ -188,7 +188,7 @@ export function generateSamplePart7PaperPng(): string {
   // Header
   ctx.fillStyle = '#0f172a';
   ctx.font = 'bold 26px Georgia, serif';
-  ctx.fillText('CAMBRIDGE ENGLISH — A2 KEY (PAPER-BASED SAMPLE)', 68, 86);
+  ctx.fillText('DIGITAL EXAM PORTAL DEMO (PAPER-BASED SAMPLE)', 68, 86);
 
   ctx.fillStyle = '#334155';
   ctx.font = 'bold 22px Arial, sans-serif';

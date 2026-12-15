@@ -51,9 +51,9 @@ const FONT_CLASS_MAP: Record<FontScale, string> = {
 };
 
 const THEME_CLASS_MAP: Record<ContrastTheme, string> = {
-  default: 'ceq-theme-default',
-  inverted: 'ceq-theme-inverted',
-  'yellow-on-black': 'ceq-theme-yellow-on-black',
+  default: 'portal-theme-default',
+  inverted: 'portal-theme-inverted',
+  'yellow-on-black': 'portal-theme-yellow-on-black',
 };
 
 function playSoundCheckTone(volume: number) {
@@ -101,7 +101,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
   const [showPalette, setShowPalette] = useState(false);
   const [paletteFilter, setPaletteFilter] = useState<'all' | 'unanswered' | 'flagged'>('all');
 
-  // Accessibility & CEQ Tools (tucked cleanly into Inspera ≡ Menu)
+  // Accessibility & Exam Tools (tucked cleanly into ≡ Menu)
   const [fontScale, setFontScale] = useState<FontScale>('base');
   const [contrastTheme, setContrastTheme] = useState<ContrastTheme>('default');
 
@@ -267,7 +267,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
       try {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(
-          'Sound check. You should hear this voice clearly before starting your A2 Key Listening practice.'
+          'Sound check. You should hear this voice clearly before starting your Listening test.'
         );
         utter.lang = 'en-GB';
         utter.rate = 0.94;
@@ -323,9 +323,9 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
   if (exam.skill === 'listening' && !soundCheckPassed) {
     return (
       <div
-        className={`min-h-screen flex flex-col ceq-canvas ${THEME_CLASS_MAP[contrastTheme]} ${FONT_CLASS_MAP[fontScale]}`}
+        className={`min-h-screen flex flex-col portal-canvas ${THEME_CLASS_MAP[contrastTheme]} ${FONT_CLASS_MAP[fontScale]}`}
       >
-        <div className="inspera-ribbon shrink-0" />
+        <div className="portal-ribbon shrink-0" />
         <header className="bg-[#14213D] text-white h-11 px-4 flex items-center justify-between border-b border-slate-800">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="px-1.5 py-0.5 rounded bg-[#4338CA] font-display font-black text-[11px] shrink-0">
@@ -343,18 +343,18 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
         </header>
 
         <main className="flex-1 flex items-center justify-center p-4">
-          <div className="ceq-surface border rounded-xl max-w-md w-full p-6 inspera-card space-y-5">
+          <div className="portal-surface border rounded-xl max-w-md w-full p-6 portal-card space-y-5">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-[#4338CA] text-white flex items-center justify-center shrink-0">
                 <Headphones className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
                 <h1 className="font-display text-lg font-extrabold">Kiểm tra âm thanh</h1>
-                <p className="text-xs ceq-muted">Đeo tai nghe và nhấn kiểm tra trước khi bắt đầu</p>
+                <p className="text-xs portal-muted">Đeo tai nghe và nhấn kiểm tra trước khi bắt đầu</p>
               </div>
             </div>
 
-            <div className="ceq-subtle border rounded-lg p-3.5 space-y-2.5">
+            <div className="portal-subtle border rounded-lg p-3.5 space-y-2.5">
               <div className="flex items-center justify-between text-xs font-semibold">
                 <label htmlFor="soundcheck-volume" className="flex items-center gap-1.5">
                   <Volume2 className="w-4 h-4 text-[#4338CA]" aria-hidden="true" />
@@ -420,9 +420,9 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
       data-testid="exam-player"
       data-contrast-theme={contrastTheme}
       data-font-scale={fontScale}
-      className={`h-[100dvh] flex flex-col overflow-hidden ceq-canvas ${THEME_CLASS_MAP[contrastTheme]} ${FONT_CLASS_MAP[fontScale]}`}
+      className={`h-[100dvh] flex flex-col overflow-hidden portal-canvas ${THEME_CLASS_MAP[contrastTheme]} ${FONT_CLASS_MAP[fontScale]}`}
     >
-      {/* 1. Minimalist Single-Row Inspera Top Bar (44px, never wraps on mobile) */}
+      {/* 1. Minimalist Single-Row Top Bar (44px, never wraps on mobile) */}
       <header className="relative bg-[#14213D] text-white h-11 px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0 border-b border-slate-800">
         <div className="flex items-center gap-2 min-w-0">
           <span className="px-1.5 py-0.5 rounded bg-[#4338CA] font-display font-black text-[11px] shrink-0">
@@ -436,7 +436,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
         <div className="relative z-40 flex items-center gap-1.5 shrink-0">
           {/* Minute-Only Countdown Timer */}
           <div
-            data-testid="ceq-countdown"
+            data-testid="portal-countdown"
             className={`inline-flex items-center gap-1 px-2 py-1 rounded font-mono tabular-nums font-bold text-[11px] sm:text-xs whitespace-nowrap border ${
               isFinalMinute
                 ? 'bg-rose-600 border-rose-400 text-white'
@@ -469,7 +469,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
             )}
           </button>
 
-          {/* Authentic Inspera ≡ Options Menu (Font Size, Contrast, Exit) */}
+          {/* ≡ Options Menu (Font Size, Contrast, Exit) */}
           <button
             type="button"
             onClick={() => setShowMenu((v) => !v)}
@@ -485,7 +485,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
           </button>
         </div>
 
-        {/* Floating Inspera Options Popover */}
+        {/* Floating Options Popover */}
         {showMenu && (
           <>
             <div
@@ -595,17 +595,17 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
         )}
       </header>
 
-      {/* 2. Compact CEQ Rubric Strip (#rubric__top-level) */}
+      {/* 2. Compact Rubric Strip */}
       <section
         id="rubric__top-level"
         aria-label="Hướng dẫn phần thi"
-        className="ceq-rubric-bar border-b px-3.5 sm:px-6 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-2 shrink-0"
+        className="portal-rubric-bar border-b px-3.5 sm:px-6 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-2 shrink-0"
       >
         <div className="min-w-0 flex flex-col sm:flex-row sm:items-baseline sm:gap-2.5">
           <h1 className="font-display font-extrabold text-xs sm:text-sm leading-tight shrink-0">
             Part {currentPart.partNumber} · {rubricHeadline}
           </h1>
-          <p className="text-[11px] sm:text-xs ceq-muted leading-snug truncate">
+          <p className="text-[11px] sm:text-xs portal-muted leading-snug truncate">
             {currentPart.instruction}
           </p>
         </div>
@@ -694,14 +694,14 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
           />
         </main>
 
-        {/* CEQ Notes Sidebar (slides over on mobile, side-docked on md+) */}
+        {/* Notes Sidebar (slides over on mobile, side-docked on md+) */}
         {showNotes && (
           <aside
             id="annotations-sidebar"
             aria-label="Hộp ghi chú nháp của thí sinh"
-            className="absolute inset-y-0 right-0 z-20 w-72 max-w-[85vw] md:static md:w-72 border-l ceq-surface flex flex-col shrink-0 shadow-xl md:shadow-none"
+            className="absolute inset-y-0 right-0 z-20 w-72 max-w-[85vw] md:static md:w-72 border-l portal-surface flex flex-col shrink-0 shadow-xl md:shadow-none"
           >
-            <div className="px-3.5 py-2.5 border-b ceq-subtle flex items-center justify-between">
+            <div className="px-3.5 py-2.5 border-b portal-subtle flex items-center justify-between">
               <div className="flex items-center gap-1.5 font-display font-bold text-xs">
                 <NotebookPen className="w-3.5 h-3.5 text-[#4338CA]" aria-hidden="true" />
                 <span>Notes</span>
@@ -722,10 +722,10 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
                   {savedQuotes.map((item) => (
                     <div
                       key={item.id}
-                      className="ceq-subtle border rounded-md p-2 text-xs space-y-1"
+                      className="portal-subtle border rounded-md p-2 text-xs space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] ceq-muted">
+                        <span className="font-mono text-[10px] portal-muted">
                           Part {item.partNumber}
                         </span>
                         <button
@@ -734,7 +734,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
                             setSavedQuotes((prev) => prev.filter((x) => x.id !== item.id))
                           }
                           aria-label="Xóa trích đoạn"
-                          className="ceq-muted hover:text-rose-600 cursor-pointer"
+                          className="portal-muted hover:text-rose-600 cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" aria-hidden="true" />
                         </button>
@@ -746,19 +746,19 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
               )}
 
               <textarea
-                id="ceq-notes-pad"
+                id="portal-notes-pad"
                 value={notesText}
                 onChange={(e) => setNotesText(e.target.value)}
                 placeholder="Ghi chú nhanh từ khóa hoặc dàn ý..."
-                className="ceq-input flex-1 w-full min-h-[160px] border rounded-md p-2.5 text-xs leading-relaxed outline-none resize-none focus:border-[#4338CA]"
+                className="portal-input flex-1 w-full min-h-[160px] border rounded-md p-2.5 text-xs leading-relaxed outline-none resize-none focus:border-[#4338CA]"
               />
             </div>
           </aside>
         )}
       </div>
 
-      {/* 4. Minimalist Authentic Inspera Bottom Navigation Bar (Single 46px Row) */}
-      <footer className="ceq-dock border-t px-2 sm:px-4 h-12 flex items-center justify-between gap-2 shrink-0">
+      {/* 4. Minimalist Bottom Navigation Bar (Single 46px Row) */}
+      <footer className="portal-dock border-t px-2 sm:px-4 h-12 flex items-center justify-between gap-2 shrink-0">
         {/* Mobile: Compact Part/Palette Pill + Active Part Questions Strip */}
         <div className="flex md:hidden items-center gap-1.5 flex-1 min-w-0">
           <button
@@ -766,7 +766,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
             id="question-palette-button-mobile"
             onClick={() => setShowPalette(true)}
             aria-label={`Mở bảng tổng quan câu hỏi (${answeredCount}/${allQuestions.length})`}
-            className="inline-flex items-center gap-1 px-2 h-8 rounded border ceq-option text-[11px] font-display font-bold shrink-0 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2 h-8 rounded border portal-option text-[11px] font-display font-bold shrink-0 cursor-pointer whitespace-nowrap"
           >
             <LayoutGrid className="w-3.5 h-3.5 text-[#4338CA]" aria-hidden="true" />
             <span>P{currentPart.partNumber}</span>
@@ -791,18 +791,18 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
                   }}
                   aria-label={`Câu ${q.number}`}
                   className={`relative w-7 h-7 rounded border font-mono tabular-nums text-[11px] font-bold shrink-0 flex items-center justify-center transition cursor-pointer overflow-hidden ${
-                    isAnswered ? 'ceq-subq-answered' : 'ceq-subq'
-                  } ${isActive ? 'ceq-subq-active' : ''}`}
+                    isAnswered ? 'portal-subq-answered' : 'portal-subq'
+                  } ${isActive ? 'portal-subq-active' : ''}`}
                 >
                   {q.number}
-                  {isFlagged && <span aria-hidden="true" className="inspera-flag-corner" />}
+                  {isFlagged && <span aria-hidden="true" className="portal-flag-corner" />}
                 </button>
               );
             })}
           </nav>
         </div>
 
-        {/* Desktop (md+): Authentic Inspera Grouped Parts + Active Sub-Questions Strip */}
+        {/* Desktop (md+): Grouped Parts + Active Sub-Questions Strip */}
         <nav
           aria-label="Questions"
           className="hidden md:flex items-center gap-1.5 overflow-x-auto py-0.5 flex-1"
@@ -819,7 +819,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
               <div
                 key={p.partNumber}
                 className={`flex items-center gap-1 rounded-md border px-1.5 py-0.5 shrink-0 transition ${
-                  isSelected ? 'ceq-part-group-selected' : 'border-transparent'
+                  isSelected ? 'portal-part-group-selected' : 'border-transparent'
                 }`}
               >
                 <button
@@ -829,8 +829,8 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
                   onClick={() => handleSwitchPart(idx)}
                   className={`inline-flex items-baseline gap-1 px-1.5 py-0.5 rounded text-xs font-display font-bold transition whitespace-nowrap cursor-pointer ${
                     isSelected
-                      ? 'ceq-tab-active border-b-2 rounded-b-none'
-                      : 'ceq-part-pill'
+                      ? 'portal-tab-active border-b-2 rounded-b-none'
+                      : 'portal-part-pill'
                   }`}
                 >
                   <span>Part {p.partNumber}</span>
@@ -870,11 +870,11 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
                             isFlagged ? ', đã đánh dấu' : ''
                           }`}
                           className={`relative w-7 h-7 rounded border font-mono tabular-nums text-[11px] font-bold shrink-0 flex items-center justify-center transition cursor-pointer overflow-hidden ${
-                            isAnswered ? 'ceq-subq-answered' : 'ceq-subq'
-                          } ${isActive ? 'ceq-subq-active' : ''}`}
+                            isAnswered ? 'portal-subq-answered' : 'portal-subq'
+                          } ${isActive ? 'portal-subq-active' : ''}`}
                         >
                           {q.number}
-                          {isFlagged && <span aria-hidden="true" className="inspera-flag-corner" />}
+                          {isFlagged && <span aria-hidden="true" className="portal-flag-corner" />}
                         </button>
                       );
                     })}
@@ -885,7 +885,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
           })}
         </nav>
 
-        {/* Right-Docked Compact Palette Trigger (Desktop) + CEQ Prev (←) / Next (→) / Deliver (✓) */}
+        {/* Right-Docked Compact Palette Trigger (Desktop) + Prev (←) / Next (→) / Deliver (✓) */}
         <div className="flex items-center gap-1 shrink-0 pl-1.5 border-l border-slate-300/50">
           <button
             type="button"
@@ -893,7 +893,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
             onClick={() => setShowPalette(true)}
             aria-label={`Mở bảng tổng quan câu hỏi (${answeredCount}/${allQuestions.length})`}
             title="Bảng tổng quan câu hỏi"
-            className="hidden md:inline-flex items-center gap-1.5 px-2 h-8 rounded border ceq-option text-xs font-mono tabular-nums font-bold transition whitespace-nowrap cursor-pointer mr-0.5"
+            className="hidden md:inline-flex items-center gap-1.5 px-2 h-8 rounded border portal-option text-xs font-mono tabular-nums font-bold transition whitespace-nowrap cursor-pointer mr-0.5"
           >
             <LayoutGrid className="w-3.5 h-3.5 text-[#4338CA]" aria-hidden="true" />
             <span>
@@ -908,7 +908,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
             onClick={() => handleStepNavigation(prevStepTarget)}
             aria-label="Trước"
             title="Previous"
-            className="inline-flex items-center justify-center w-8 h-8 rounded border ceq-option disabled:opacity-35 transition cursor-pointer"
+            className="inline-flex items-center justify-center w-8 h-8 rounded border portal-option disabled:opacity-35 transition cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -920,7 +920,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
             onClick={() => handleStepNavigation(nextStepTarget)}
             aria-label="Tiếp"
             title="Next"
-            className="inline-flex items-center justify-center w-8 h-8 rounded ceq-btn-primary disabled:opacity-35 transition cursor-pointer"
+            className="inline-flex items-center justify-center w-8 h-8 rounded portal-btn-primary disabled:opacity-35 transition cursor-pointer"
           >
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -956,7 +956,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
                   Xác nhận nộp bài thi
                 </h2>
                 <p className="text-xs text-slate-600">
-                  Hệ thống sẽ chấm điểm tự động và hiển thị Báo cáo Cambridge Scale.
+                  Hệ thống sẽ chấm điểm tự động trên máy chủ và hiển thị Báo cáo kết quả chi tiết.
                 </p>
               </div>
             </div>
@@ -1221,7 +1221,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
                             } ${isCur ? 'ring-2 ring-[#4338CA] ring-offset-1' : ''}`}
                           >
                             {q.number}
-                            {isFlag && <span aria-hidden="true" className="inspera-flag-corner" />}
+                            {isFlag && <span aria-hidden="true" className="portal-flag-corner" />}
                           </button>
                         );
                       })}

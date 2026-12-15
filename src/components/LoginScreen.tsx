@@ -72,7 +72,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   return (
     <div className="min-h-[100dvh] bg-[#F4F6F9] text-[#14213D] flex flex-col">
-      <div className="inspera-ribbon shrink-0" />
+      <div className="portal-ribbon shrink-0" />
 
       {/* Slim Portal Header */}
       <header className="bg-[#14213D] text-white h-11 px-4 sm:px-6 flex items-center justify-between gap-4 border-b border-slate-800">
@@ -91,13 +91,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
       {/* Calm Centered Minimalist Entry Card */}
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-md bg-white border border-[#D5DDE7] rounded-xl p-6 sm:p-7 inspera-card space-y-6">
+        <div className="w-full max-w-md bg-white border border-[#D5DDE7] rounded-xl p-6 sm:p-7 portal-card space-y-6">
           <div className="space-y-1">
             <h1 className="font-display text-xl sm:text-2xl font-black tracking-tight text-[#14213D]">
               Vào luyện tập
             </h1>
             <p className="text-xs text-[#52627A]">
-              Nhập họ tên để bắt đầu làm bài luyện tập A2 Key trực tuyến.
+              Nhập họ tên để trải nghiệm làm bài thi trực tuyến hoặc mở cổng quản trị đề thi.
             </p>
           </div>
 

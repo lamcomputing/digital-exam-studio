@@ -14,7 +14,7 @@ export const PART_TYPE_META: Array<{
     label: 'Reading Part 1 · Notice/Message + MCQ',
     defaultTitle: 'Part 1 (Notices & Messages)',
     defaultInstruction: 'For each question, choose the correct answer.',
-    rubricCode: 'a2KeyRwPart1',
+    rubricCode: 'demoRwPart1',
   },
   {
     type: 'split_mcq',
@@ -22,7 +22,7 @@ export const PART_TYPE_META: Array<{
     label: 'Reading Part 2/3 · Bài đọc + Trắc nghiệm',
     defaultTitle: 'Part 2 (Reading Comprehension)',
     defaultInstruction: 'For each question, choose the correct answer.',
-    rubricCode: 'a2KeyRwPart2',
+    rubricCode: 'demoRwPart2',
   },
   {
     type: 'split_cloze_mcq',
@@ -30,7 +30,7 @@ export const PART_TYPE_META: Array<{
     label: 'Reading Part 4 · Multiple-Choice Cloze',
     defaultTitle: 'Part 4 (Multiple-Choice Cloze)',
     defaultInstruction: 'For each question, choose the correct answer.',
-    rubricCode: 'a2KeyRwPart4',
+    rubricCode: 'demoRwPart4',
   },
   {
     type: 'cloze_open',
@@ -38,7 +38,7 @@ export const PART_TYPE_META: Array<{
     label: 'Reading Part 5 · Open Cloze (1 word)',
     defaultTitle: 'Part 5 (Open Cloze)',
     defaultInstruction: 'For each question, write the correct answer. Write ONE word for each gap.',
-    rubricCode: 'a2KeyRwPart5',
+    rubricCode: 'demoRwPart5',
   },
   {
     type: 'writing',
@@ -46,7 +46,7 @@ export const PART_TYPE_META: Array<{
     label: 'Writing Part 6 · Email / Note (>= 25 words)',
     defaultTitle: 'Part 6 (Short Message / Email)',
     defaultInstruction: 'Write 25 words or more.',
-    rubricCode: 'a2KeyRwPart6',
+    rubricCode: 'demoRwPart6',
   },
   {
     type: 'writing_pictures',
@@ -55,7 +55,7 @@ export const PART_TYPE_META: Array<{
     defaultTitle: 'Part 7 (Picture Story)',
     defaultInstruction:
       'Look at the three pictures. Write the story shown in the pictures. Write 35 words or more.',
-    rubricCode: 'a2KeyRwPart7',
+    rubricCode: 'demoRwPart7',
   },
   {
     type: 'listening_mcq',
@@ -63,7 +63,7 @@ export const PART_TYPE_META: Array<{
     label: 'Listening Part 1/3/4 · Trắc nghiệm Audio',
     defaultTitle: 'Listening Part 1 (Multiple Choice)',
     defaultInstruction: 'For each question, choose the correct answer.',
-    rubricCode: 'a2KeyLPart1',
+    rubricCode: 'demoLPart1',
   },
   {
     type: 'listening_form',
@@ -72,7 +72,7 @@ export const PART_TYPE_META: Array<{
     defaultTitle: 'Listening Part 2 (Gap Fill Form)',
     defaultInstruction:
       'For each question, write the correct answer in the gap. Write one word or a number or a date or a time.',
-    rubricCode: 'a2KeyLPart2',
+    rubricCode: 'demoLPart2',
   },
   {
     type: 'free_form',
@@ -207,11 +207,11 @@ export function createEmptyPartTemplate(
 export function createBlankExam(skill: ExamSkill = 'reading_writing'): Exam {
   const firstType: PartType = skill === 'listening' ? 'listening_mcq' : 'mcq_card_split';
   return {
-    id: `ceq-manual-${Date.now()}`,
+    id: `demo-manual-${Date.now()}`,
     title:
       skill === 'listening'
-        ? 'A2 Key Digital – Listening (Custom)'
-        : 'A2 Key Digital – Reading and Writing (Custom)',
+        ? 'Digital Exam Demo – Listening (Custom)'
+        : 'Digital Exam Demo – Reading and Writing (Custom)',
     skill,
     durationMinutes: skill === 'listening' ? 35 : 60,
     source: 'manual',
@@ -229,7 +229,7 @@ export function cloneExamForManualEdit(exam: Exam): Exam {
   if (exam.source === 'builtin') {
     return {
       ...cloned,
-      id: `ceq-manual-${Date.now()}`,
+      id: `demo-manual-${Date.now()}`,
       title: `${exam.title} (Bản chỉnh sửa)`,
       source: 'manual',
       createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),

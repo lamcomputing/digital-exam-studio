@@ -36,7 +36,7 @@ export function resolveUploadsDir(baseRootDir: string): string {
     fs.accessSync(preferred, fs.constants.W_OK);
     return preferred;
   } catch {
-    const fallback = path.join(os.tmpdir(), 'a2key-audio-uploads');
+    const fallback = path.join(os.tmpdir(), 'digital-exam-portal-uploads');
     if (!fs.existsSync(fallback)) {
       fs.mkdirSync(fallback, { recursive: true });
     }

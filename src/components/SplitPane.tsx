@@ -20,7 +20,7 @@ interface FloatingAdderState {
 }
 
 /**
- * Minimalist Inspera CEQ workspace:
+ * Minimalist split-pane workspace:
  * - Desktop (lg+): Authentic 50%–50% resizable side-by-side split screen with floating Highlight/Note popover.
  * - Mobile (<lg): Either unified single-scroll stacked view (for short Part 1 notices so question + answers fit
  *   on one screen) or a clean 2-tab switcher (Bài đọc | Câu hỏi) so reading & answering each get 100% viewport height.
@@ -91,7 +91,7 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
   const syncHighlightCount = () => {
     const container = leftBodyRef.current;
     if (!container) return;
-    setHasHighlights(container.querySelectorAll('mark.ceq-hl').length > 0);
+    setHasHighlights(container.querySelectorAll('mark.portal-hl').length > 0);
   };
 
   const updateFloatingAdder = () => {
@@ -137,7 +137,7 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
         ? (range.commonAncestorContainer as HTMLElement)
         : range.commonAncestorContainer.parentElement;
 
-    const existingMark = ancestorEl?.closest('mark.ceq-hl');
+    const existingMark = ancestorEl?.closest('mark.portal-hl');
     if (existingMark && existingMark.parentNode) {
       const textNode = document.createTextNode(existingMark.textContent || '');
       existingMark.parentNode.replaceChild(textNode, existingMark);
@@ -149,13 +149,13 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
 
     try {
       const mark = document.createElement('mark');
-      mark.className = 'ceq-hl';
+      mark.className = 'portal-hl';
       mark.title = 'Nhấn vào để xóa tô vàng';
       range.surroundContents(mark);
     } catch {
       const fragment = range.extractContents();
       const mark = document.createElement('mark');
-      mark.className = 'ceq-hl';
+      mark.className = 'portal-hl';
       mark.title = 'Nhấn vào để xóa tô vàng';
       mark.appendChild(fragment);
       range.insertNode(mark);
@@ -177,7 +177,7 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
   const clearAllHighlights = () => {
     const container = leftBodyRef.current;
     if (!container) return;
-    const marks = container.querySelectorAll('mark.ceq-hl');
+    const marks = container.querySelectorAll('mark.portal-hl');
     marks.forEach((mark) => {
       const text = document.createTextNode(mark.textContent || '');
       mark.parentNode?.replaceChild(text, mark);
@@ -188,7 +188,7 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
 
   const handleLeftClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
-    if (target.tagName === 'MARK' && target.classList.contains('ceq-hl')) {
+    if (target.tagName === 'MARK' && target.classList.contains('portal-hl')) {
       const text = document.createTextNode(target.textContent || '');
       target.parentNode?.replaceChild(text, target);
       setFloatingAdder(null);
@@ -201,13 +201,13 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
   const showRight = isDesktop || mobileLayout === 'stacked' || mobilePane === 'right';
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden ceq-surface">
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden portal-surface">
       {/* Compact Mobile Switcher ONLY for Long-Passage Split Parts (<lg) */}
       {showMobileTabs && (
         <div
           role="tablist"
           aria-label="Chuyển giữa đề bài và câu hỏi"
-          className="grid grid-cols-2 border-b ceq-subtle shrink-0"
+          className="grid grid-cols-2 border-b portal-subtle shrink-0"
         >
           <button
             type="button"
@@ -216,8 +216,8 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
             onClick={() => setMobilePane('left')}
             className={`py-2 text-xs font-display font-bold border-b-2 transition cursor-pointer ${
               mobilePane === 'left'
-                ? 'border-[#4338CA] text-[#4338CA] ceq-surface'
-                : 'border-transparent ceq-muted'
+                ? 'border-[#4338CA] text-[#4338CA] portal-surface'
+                : 'border-transparent portal-muted'
             }`}
           >
             {mobileLeftLabel}
@@ -229,8 +229,8 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
             onClick={() => setMobilePane('right')}
             className={`py-2 text-xs font-display font-bold border-b-2 transition cursor-pointer ${
               mobilePane === 'right'
-                ? 'border-[#4338CA] text-[#4338CA] ceq-surface'
-                : 'border-transparent ceq-muted'
+                ? 'border-[#4338CA] text-[#4338CA] portal-surface'
+                : 'border-transparent portal-muted'
             }`}
           >
             {mobileRightLabel}
@@ -241,8 +241,8 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
       {/* Workspace Body: Unified single-scroll on mobile stacked; 50/50 split on desktop */}
       <div
         ref={containerRef}
-        data-testid="ceq-split-container"
-        className={`flex flex-1 min-h-0 select-auto ceq-surface ${
+        data-testid="portal-split-container"
+        className={`flex flex-1 min-h-0 select-auto portal-surface ${
           isDesktop
             ? 'flex-row items-stretch overflow-hidden'
             : mobileLayout === 'stacked'
@@ -250,13 +250,13 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
               : 'flex-col overflow-hidden'
         }`}
       >
-        {/* Left Pane: CEQ Stimulus Region */}
+        {/* Left Pane: Stimulus Region */}
         {showLeft && (
           <section
             ref={leftPaneRef}
             aria-label="Stimulus — Vùng đề bài và bài đọc"
             style={isDesktop ? { flexBasis: `${splitRatio}%` } : undefined}
-            className={`relative ceq-surface flex flex-col ${
+            className={`relative portal-surface flex flex-col ${
               isDesktop
                 ? 'min-h-0 max-h-full overflow-hidden shrink-0 grow-0'
                 : mobileLayout === 'stacked'
@@ -270,7 +270,7 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
                 <button
                   type="button"
                   onClick={clearAllHighlights}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded border ceq-option text-[11px] font-semibold shadow-xs cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border portal-option text-[11px] font-semibold shadow-xs cursor-pointer"
                   title="Xóa tất cả tô vàng"
                 >
                   <Eraser className="w-3 h-3" aria-hidden="true" />
@@ -279,7 +279,7 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
               </div>
             )}
 
-            {/* Authentic CEQ Floating Selection Popover (appears only on text highlight) */}
+            {/* Floating Selection Popover (appears only on text highlight) */}
             {floatingAdder && (
               <div
                 role="toolbar"
@@ -334,7 +334,7 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
           </section>
         )}
 
-        {/* Authentic CEQ Inspera Vertical Resize Divider (Desktop Only) */}
+        {/* Vertical Resize Divider (Desktop Only) */}
         {isDesktop && (
           <div
             role="separator"
@@ -352,12 +352,12 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
               if (e.key === 'ArrowLeft') setSplitRatio((r) => Math.max(28, r - 4));
               if (e.key === 'ArrowRight') setSplitRatio((r) => Math.min(72, r + 4));
             }}
-            className="flex items-center justify-center w-3 cursor-col-resize select-none shrink-0 relative focus-visible:outline-none ceq-subtle border-x"
+            className="flex items-center justify-center w-3 cursor-col-resize select-none shrink-0 relative focus-visible:outline-none portal-subtle border-x"
             title="Kéo để thay đổi kích thước hai khung"
           >
             <div
               data-dragging={isDragging ? 'true' : 'false'}
-              className="ceq-resize-btn absolute z-10 flex items-center justify-center w-7 h-7 rounded-full border shadow-sm"
+              className="portal-resize-btn absolute z-10 flex items-center justify-center w-7 h-7 rounded-full border shadow-sm"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
@@ -369,7 +369,7 @@ export const SplitPane: React.FC<SplitPaneProps> = ({
           <section
             aria-label="Vùng câu hỏi và trả lời"
             style={isDesktop ? { flexBasis: `${100 - splitRatio}%` } : undefined}
-            className={`ceq-surface ${
+            className={`portal-surface ${
               isDesktop || mobileLayout === 'tabs'
                 ? 'flex-1 min-h-0 overflow-y-auto px-4 sm:px-7 py-4 sm:py-6'
                 : 'px-3.5 pt-2 pb-4 border-t border-slate-200/70'

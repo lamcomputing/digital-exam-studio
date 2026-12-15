@@ -86,7 +86,7 @@ test('detectWebSpeechSupport detects missing API and mobile in-app WebViews', ()
 test('getAudioSourceDisplayName formats uploads and remote URLs cleanly', () => {
   assert.equal(getAudioSourceDisplayName('/uploads/audio-1.mp3'), 'audio-1.mp3');
   assert.equal(
-    getAudioSourceDisplayName('https://cdn.example.com/a2/part1.mp3'),
+    getAudioSourceDisplayName('https://cdn.example.com/demo/part1.mp3'),
     'cdn.example.com/.../part1.mp3'
   );
   assert.equal(sanitizeAudioUrl('  /uploads/test.wav  '), '/uploads/test.wav');
@@ -126,7 +126,7 @@ test('validateAudioUpload verifies valid WAV, MP3, and M4A magic headers and rej
 });
 
 test('saveAudioBufferAtomic and resolveSafeUploadFilePath confine files inside uploads directory', () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2key-upload-test-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'portal-upload-test-'));
   try {
     const wavBuf = Buffer.alloc(44);
     wavBuf.write('RIFF', 0, 'ascii');
@@ -162,7 +162,7 @@ test('validateImportedExams preserves valid audioUrl and strips unsafe audioUrl 
     parts: [
       {
         partNumber: 1,
-        rubricCode: 'a2KeyLPart1',
+        rubricCode: 'demoLPart1',
         title: 'Part 1',
         instruction: 'Listen carefully.',
         type: 'listening_mcq',

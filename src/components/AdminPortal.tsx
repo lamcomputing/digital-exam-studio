@@ -76,7 +76,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   return (
     <div className="min-h-screen bg-[#F4F6F9] text-[#14213D] flex flex-col">
-      <div className="inspera-ribbon shrink-0" />
+      <div className="portal-ribbon shrink-0" />
 
       {/* Slim Admin Header (44px) */}
       <header className="bg-[#14213D] text-white h-11 px-4 sm:px-6 flex items-center justify-between gap-3 border-b border-slate-800">
@@ -103,7 +103,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         </button>
       </header>
 
-      {/* Compact Inspera Module Navigation Bar */}
+      {/* Compact Module Navigation Bar */}
       <nav
         aria-label="Chức năng quản trị Admin"
         className="bg-white border-b border-[#D5DDE7] px-3 sm:px-6 flex items-center justify-between sm:justify-start gap-2 sm:gap-5 overflow-x-auto"
@@ -175,7 +175,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           activeTab === 'builder' ? 'max-w-[1440px]' : 'max-w-7xl'
         } w-full mx-auto px-3 sm:px-6 py-3 sm:py-4 space-y-3 sm:space-y-4 flex-1`}
       >
-        {/* Clean 4-Metric Inspera KPI Strip */}
+        {/* Clean 4-Metric KPI Strip */}
         {activeTab !== 'builder' && (
           <section
             aria-label="Tổng quan hệ thống thi"
@@ -194,13 +194,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
             </div>
             <div className="bg-white border border-[#D5DDE7] rounded-lg px-3 py-2.5 sm:px-4 sm:py-3.5">
-              <div className="text-[11px] sm:text-xs font-semibold text-[#52627A]">Cambridge Scale TB</div>
+              <div className="text-[11px] sm:text-xs font-semibold text-[#52627A]">Thang điểm TB</div>
               <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#4338CA] mt-0.5">
                 {avgScale !== null ? avgScale : '—'}
               </div>
             </div>
             <div className="bg-white border border-[#D5DDE7] rounded-lg px-3 py-2.5 sm:px-4 sm:py-3.5">
-              <div className="text-[11px] sm:text-xs font-semibold text-[#52627A]">Tỷ lệ đạt A2 (≥120)</div>
+              <div className="text-[11px] sm:text-xs font-semibold text-[#52627A]">Tỷ lệ đạt (≥120)</div>
               <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#0F766E] mt-0.5">
                 {passRate !== null ? `${passRate}%` : '—'}
               </div>

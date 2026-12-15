@@ -29,7 +29,7 @@ export const ScoreReportView: React.FC<ScoreReportViewProps> = ({
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
   const [partFilter, setPartFilter] = useState<string>('all');
 
-  // Position on the 100-150 Cambridge English Scale bar
+  // Position on the 100-150 normalized Score Scale bar
   const scalePercent = Math.max(0, Math.min(100, ((report.scale - 100) / 50) * 100));
   const accuracyPct =
     report.maxScore > 0 ? Math.round((report.score / report.maxScore) * 100) : 0;
@@ -74,7 +74,7 @@ export const ScoreReportView: React.FC<ScoreReportViewProps> = ({
 
   return (
     <div className="min-h-screen bg-[#F4F6F9] text-[#14213D] flex flex-col">
-      <div className="inspera-ribbon shrink-0" />
+      <div className="portal-ribbon shrink-0" />
 
       {/* Header */}
       <header className="bg-[#14213D] text-white px-4 sm:px-6 lg:px-10 py-3.5 flex items-center justify-between gap-4 border-b border-slate-800">
@@ -117,13 +117,13 @@ export const ScoreReportView: React.FC<ScoreReportViewProps> = ({
 
       <main className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8 flex-1">
         {/* Top Summary Statement */}
-        <section className="bg-white border border-[#D5DDE7] rounded-xl overflow-hidden inspera-card">
+        <section className="bg-white border border-[#D5DDE7] rounded-xl overflow-hidden portal-card">
           <div className="h-1 bg-gradient-to-r from-[#14213D] via-[#4338CA] to-[#0D9488]" />
           <div className="p-6 sm:p-8 space-y-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="space-y-1.5">
                 <p className="text-xs font-bold tracking-wide text-[#4338CA] uppercase">
-                  Kết quả luyện tập A2 Key (Tham khảo)
+                  Kết quả bài thi (Tham khảo)
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-black text-[#14213D]">
                   {report.examTitle}
@@ -172,21 +172,21 @@ export const ScoreReportView: React.FC<ScoreReportViewProps> = ({
               </div>
             </div>
 
-            {/* Banded Cambridge English Scale Ruler (100 - 150) */}
+            {/* Banded Score Scale Ruler (100 - 150) */}
             <div className="pt-5 border-t border-slate-100 space-y-2.5">
               <div className="flex items-center justify-between text-xs font-mono tabular-nums text-[#52627A]">
-                <span>100 · Level A1</span>
-                <span>120 · A2 Pass</span>
+                <span>100 · Band 1</span>
+                <span>120 · Pass</span>
                 <span>133 · Merit</span>
-                <span>140 · B1 Distinction</span>
+                <span>140 · Distinction</span>
                 <span>150</span>
               </div>
               <div className="relative pt-1 pb-2">
                 <div className="h-3.5 rounded-full overflow-hidden flex border border-slate-200">
-                  <div className="w-[40%] bg-slate-200" title="100-119 Level A1" />
-                  <div className="w-[26%] bg-indigo-200" title="120-132 A2 Pass" />
-                  <div className="w-[14%] bg-indigo-400" title="133-139 A2 Merit" />
-                  <div className="w-[20%] bg-teal-500" title="140-150 B1 Distinction" />
+                  <div className="w-[40%] bg-slate-200" title="100-119 Band 1" />
+                  <div className="w-[26%] bg-indigo-200" title="120-132 Band 2 Pass" />
+                  <div className="w-[14%] bg-indigo-400" title="133-139 Band 3 Merit" />
+                  <div className="w-[20%] bg-teal-500" title="140-150 Band 4 Distinction" />
                 </div>
                 <div
                   aria-hidden="true"

@@ -2,8 +2,8 @@ import type { Exam } from '../../src/types/exam.ts';
 
 export const DEFAULT_EXAMS: Exam[] = [
   {
-    id: 'ceq-a2-key-rw',
-    title: 'A2 Key Digital – Reading and Writing',
+    id: 'demo-exam-rw',
+    title: 'Digital Exam Demo – Reading and Writing',
     skill: 'reading_writing',
     durationMinutes: 60,
     source: 'builtin',
@@ -11,7 +11,7 @@ export const DEFAULT_EXAMS: Exam[] = [
     parts: [
       {
         partNumber: 1,
-        rubricCode: 'a2KeyRwPart1',
+        rubricCode: 'demoRwPart1',
         title: 'Part 1 (Questions 1 – 6)',
         instruction: 'For each question, choose the correct answer.',
         type: 'mcq_card_split',
@@ -99,7 +99,7 @@ export const DEFAULT_EXAMS: Exam[] = [
       },
       {
         partNumber: 2,
-        rubricCode: 'a2KeyRwPart2',
+        rubricCode: 'demoRwPart2',
         title: 'Part 2 (Questions 7 – 13)',
         instruction: 'For each question, choose the correct answer.',
         type: 'split_mcq',
@@ -206,7 +206,7 @@ export const DEFAULT_EXAMS: Exam[] = [
       },
       {
         partNumber: 3,
-        rubricCode: 'a2KeyRwPart3',
+        rubricCode: 'demoRwPart3',
         title: 'Part 3 (Questions 14 – 18)',
         instruction: 'For each question, choose the correct answer.',
         type: 'split_mcq',
@@ -282,7 +282,7 @@ export const DEFAULT_EXAMS: Exam[] = [
       },
       {
         partNumber: 4,
-        rubricCode: 'a2KeyRwPart4',
+        rubricCode: 'demoRwPart4',
         title: 'Part 4 (Questions 19 – 24)',
         instruction: 'For each question, choose the correct answer.',
         type: 'split_cloze_mcq',
@@ -354,7 +354,7 @@ export const DEFAULT_EXAMS: Exam[] = [
       },
       {
         partNumber: 5,
-        rubricCode: 'a2KeyRwPart5',
+        rubricCode: 'demoRwPart5',
         title: 'Part 5 (Questions 25 – 30)',
         instruction: 'For each question, write the correct answer. Write ONE word for each gap.',
         type: 'cloze_open',
@@ -373,7 +373,7 @@ export const DEFAULT_EXAMS: Exam[] = [
       },
       {
         partNumber: 6,
-        rubricCode: 'a2KeyRwPart6',
+        rubricCode: 'demoRwPart6',
         title: 'Part 6 (Question 31)',
         instruction: 'Write 25 words or more.',
         type: 'writing',
@@ -390,7 +390,7 @@ export const DEFAULT_EXAMS: Exam[] = [
       },
       {
         partNumber: 7,
-        rubricCode: 'a2KeyRwPart7',
+        rubricCode: 'demoRwPart7',
         title: 'Part 7 (Question 32)',
         instruction:
           'Look at the three pictures. Write the story shown in the pictures. Write 35 words or more.',
@@ -409,8 +409,8 @@ export const DEFAULT_EXAMS: Exam[] = [
     ],
   },
   {
-    id: 'ceq-a2-key-listening',
-    title: 'A2 Key Digital – Listening (Sample Test)',
+    id: 'demo-exam-listening',
+    title: 'Digital Exam Demo – Listening (Sample Test)',
     skill: 'listening',
     durationMinutes: 35,
     source: 'builtin',
@@ -418,7 +418,7 @@ export const DEFAULT_EXAMS: Exam[] = [
     parts: [
       {
         partNumber: 1,
-        rubricCode: 'a2KeyLPart1',
+        rubricCode: 'demoLPart1',
         title: 'Part 1 (Questions 1 – 5)',
         instruction: 'For each question, choose the correct answer.',
         type: 'listening_mcq',
@@ -484,7 +484,7 @@ export const DEFAULT_EXAMS: Exam[] = [
       },
       {
         partNumber: 2,
-        rubricCode: 'a2KeyLPart2',
+        rubricCode: 'demoLPart2',
         title: 'Part 2 (Questions 6 – 10)',
         instruction:
           'For each question, write the correct answer. Write ONE word or a number or a date or a time.',

@@ -80,6 +80,7 @@ import {
   DragNewBlockPayload,
   LivePreviewCanvas,
 } from './LivePreviewCanvas';
+import { APP_BADGE } from '../config/brand';
 
 interface AdminExamBuilderProps {
   initialExam: Exam | null;
@@ -91,16 +92,16 @@ interface AdminExamBuilderProps {
 type BuilderMode = 'visual' | 'preview';
 type LeftRailTab = 'structure' | 'paper';
 
-const DRAG_PART_MIME = 'application/x-ceq-move-part';
-const DRAG_OUTLINE_Q_MIME = 'application/x-ceq-outline-q';
+const DRAG_PART_MIME = 'application/x-portal-move-part';
+const DRAG_OUTLINE_Q_MIME = 'application/x-portal-outline-q';
 
 const PREVIEW_THEME_MAP: Record<ContrastTheme, string> = {
-  default: 'ceq-theme-default',
-  inverted: 'ceq-theme-inverted',
-  'yellow-on-black': 'ceq-theme-yellow-on-black',
+  default: 'portal-theme-default',
+  inverted: 'portal-theme-inverted',
+  'yellow-on-black': 'portal-theme-yellow-on-black',
 };
 
-const CAMBRIDGE_TEMPLATE_ITEMS = PART_TYPE_META.filter((m) => m.type !== 'free_form');
+const STANDARD_TEMPLATE_ITEMS = PART_TYPE_META.filter((m) => m.type !== 'free_form');
 
 const FREEFORM_CONTENT_BLOCKS: Array<{
   blockType: FreeFormBlockType;
@@ -272,7 +273,7 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
     selectPartAndQuestion(pIdx, nextQIdx);
   };
 
-  // --- Add Cambridge Template Part or Free-Form Part ---
+  // --- Add Standard Template Part or Free-Form Part ---
   const handleAddTemplatePart = (partType: PartType) => {
     const nextNum = draft.parts.length + 1;
     const nextQNum = getNextQuestionNumber(draft);
@@ -454,7 +455,7 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
     setStatusNotice(
       cleanedCount > 0
         ? `Đã chuẩn hóa chỉ dẫn thi online cho ${cleanedCount} Part.`
-        : 'Tất cả chỉ dẫn đã đạt chuẩn Inspera Digital.'
+        : 'Tất cả chỉ dẫn đã đạt chuẩn đề thi số.'
     );
   };
 
@@ -734,7 +735,7 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
       {/* ===================================================================== */}
       {/* SINGLE MINIMALIST STUDIO BAR (Visual Edit | Test Preview + Save)      */}
       {/* ===================================================================== */}
-      <div className="bg-white border border-[#D5DDE7] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 inspera-card">
+      <div className="bg-white border border-[#D5DDE7] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 portal-card">
         <div className="flex items-center gap-2 flex-wrap">
           <div
             role="tablist"
@@ -830,7 +831,7 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
 
       {/* Collapsible Compact Exam Settings Drawer */}
       {showSettingsPanel && (
-        <div className="bg-white border border-[#D5DDE7] rounded-xl p-4 space-y-3.5 inspera-card">
+        <div className="bg-white border border-[#D5DDE7] rounded-xl p-4 space-y-3.5 portal-card">
           <div className="grid sm:grid-cols-12 gap-3 items-end">
             <div className="sm:col-span-5 space-y-1">
               <label className="block text-[11px] font-bold text-slate-600">Tên bộ đề</label>
@@ -924,7 +925,7 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
               >
                 <FilePlus2 className="w-3.5 h-3.5" />
-                Mẫu Cambridge R&amp;W
+                Mẫu Reading &amp; Writing
               </button>
               <button
                 type="button"
@@ -1030,7 +1031,7 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
           aria-label="Cấu trúc đề thi và khối kéo thả"
           className={`${
             leftRailTab === 'paper' && refPages.length > 0 ? 'lg:col-span-5' : 'lg:col-span-3'
-          } bg-white border border-[#D5DDE7] rounded-xl overflow-hidden inspera-card lg:sticky lg:top-3 flex flex-col`}
+          } bg-white border border-[#D5DDE7] rounded-xl overflow-hidden portal-card lg:sticky lg:top-3 flex flex-col`}
         >
           <div className="grid grid-cols-2 border-b border-slate-200 bg-[#F8FAFC] shrink-0">
             <button
@@ -1329,7 +1330,7 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
                 })}
               </div>
 
-              {/* Add Part Trigger + Dual Picker (Free-Form + Cambridge Templates) */}
+              {/* Add Part Trigger + Dual Picker (Free-Form + Standard Templates) */}
               <div className="space-y-2">
                 <button
                   type="button"
@@ -1369,10 +1370,10 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
 
                     <div className="space-y-1 border-t border-slate-200 pt-2">
                       <div className="text-[11px] font-display font-bold text-slate-600">
-                        Template Cambridge chuẩn
+                        Template phần thi chuẩn
                       </div>
                       <div className="space-y-1 max-h-48 overflow-y-auto pr-0.5">
-                        {CAMBRIDGE_TEMPLATE_ITEMS.map((item) => (
+                        {STANDARD_TEMPLATE_ITEMS.map((item) => (
                           <button
                             key={item.type}
                             type="button"
@@ -1630,12 +1631,12 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
 
               <div
                 data-testid="student-test-preview"
-                className={`border border-[#D5DDE7] rounded-xl overflow-hidden shadow-sm h-[620px] flex flex-col ceq-canvas ceq-font-base ${PREVIEW_THEME_MAP[previewTheme]}`}
+                className={`border border-[#D5DDE7] rounded-xl overflow-hidden shadow-sm h-[620px] flex flex-col portal-canvas portal-font-base ${PREVIEW_THEME_MAP[previewTheme]}`}
               >
                 <div className="bg-[#14213D] text-white h-11 px-4 flex items-center justify-between gap-2 shrink-0">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="px-1.5 py-0.5 rounded bg-[#4338CA] font-display font-black text-[11px]">
-                      A2
+                      {APP_BADGE}
                     </span>
                     <span className="font-display font-bold text-xs sm:text-sm truncate">
                       {draft.title || 'Untitled Exam'}
@@ -1648,12 +1649,12 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
 
                 {activePart && (
                   <>
-                    <div className="ceq-rubric-bar border-b px-5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <div className="portal-rubric-bar border-b px-5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
                       <div className="min-w-0">
                         <div className="font-display text-xs sm:text-sm font-bold">
                           Part {activePart.partNumber} · {activePart.title}
                         </div>
-                        <p className="text-xs ceq-muted">{activePart.instruction}</p>
+                        <p className="text-xs portal-muted">{activePart.instruction}</p>
                       </div>
                       {resolvePartAudioUrl(activePart, draft) && (
                         <audio
@@ -1686,21 +1687,21 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
                   </>
                 )}
 
-                <div className="ceq-dock border-t px-3 h-11 flex items-center gap-2 overflow-x-auto shrink-0">
+                <div className="portal-dock border-t px-3 h-11 flex items-center gap-2 overflow-x-auto shrink-0">
                   {draft.parts.map((p, idx) => {
                     const isCurrent = idx === safePartIdx;
                     return (
                       <div
                         key={`prev-dock-${idx}`}
                         className={`flex items-center gap-1 rounded-md border px-1.5 py-0.5 shrink-0 ${
-                          isCurrent ? 'ceq-part-group-selected' : 'border-transparent'
+                          isCurrent ? 'portal-part-group-selected' : 'border-transparent'
                         }`}
                       >
                         <button
                           type="button"
                           onClick={() => selectPartAndQuestion(idx, 0)}
                           className={`text-xs font-display font-bold px-1.5 py-0.5 cursor-pointer whitespace-nowrap ${
-                            isCurrent ? 'ceq-tab-active' : 'ceq-part-pill'
+                            isCurrent ? 'portal-tab-active' : 'portal-part-pill'
                           }`}
                         >
                           Part {p.partNumber}
@@ -1715,8 +1716,8 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
                                 type="button"
                                 onClick={() => selectPartAndQuestion(idx, qIdx)}
                                 className={`w-6 h-6 rounded border font-mono tabular-nums text-[11px] font-bold flex items-center justify-center cursor-pointer ${
-                                  answered ? 'ceq-subq-answered' : 'ceq-subq'
-                                } ${isActive ? 'ceq-subq-active' : ''}`}
+                                  answered ? 'portal-subq-answered' : 'portal-subq'
+                                } ${isActive ? 'portal-subq-active' : ''}`}
                               >
                                 {q.number}
                               </button>

@@ -36,7 +36,7 @@ export const AdminResultsTab: React.FC<AdminResultsTabProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `ceq-guest-results-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `digital-exam-results-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -119,8 +119,8 @@ export const AdminResultsTab: React.FC<AdminResultsTabProps> = ({
                   <th className="py-3 px-4">Thí sinh</th>
                   <th className="py-3 px-4">Đề thi</th>
                   <th className="py-3 px-4 text-right">Điểm khách quan</th>
-                  <th className="py-3 px-4 text-right">Cambridge Scale</th>
-                  <th className="py-3 px-4">CEFR</th>
+                  <th className="py-3 px-4 text-right">Thang điểm</th>
+                  <th className="py-3 px-4">Xếp loại</th>
                   <th className="py-3 px-4">Thời gian nộp</th>
                   <th className="py-3 px-4 text-right">Chi tiết</th>
                 </tr>

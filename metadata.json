@@ -1,6 +1,6 @@
 {
-  "name": "Cambridge A2 Key Digital Portal (CEQ Inspera)",
-  "description": "Web portal mô phỏng hệ thống thi tiếng Anh chuẩn Cambridge A2 Key Digital (ceq.inspera.com) với công cụ làm bài chuẩn CEQ và cổng quản trị Admin tích hợp Gemini Vision chuyển đề giấy thành đề online.",
+  "name": "Digital Exam Portal Demo",
+  "description": "Digital Exam Portal Demo — nền tảng thi trực tuyến hai cột với chấm điểm phía máy chủ, trình soạn đề kéo thả trực quan, hệ thống audio Listening và chuyển đề giấy sang đề số hỗ trợ AI.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   countWords,
   formatMinuteCountdown,
-  calculateCambridgeScale,
+  calculateScoreScale,
   gradeExam,
   sanitizePaperInstruction,
   resultsToCsv,
@@ -72,21 +72,21 @@ test('formatMinuteCountdown shows minutes only above 60s and seconds in final mi
   assert.equal(formatMinuteCountdown(-5), '0 sec left');
 });
 
-test('calculateCambridgeScale maps objective percentage to 100-150 Cambridge scale and CEFR', () => {
-  assert.deepEqual(calculateCambridgeScale(30, 30), {
+test('calculateScoreScale maps objective percentage to 100-150 score scale and performance band', () => {
+  assert.deepEqual(calculateScoreScale(30, 30), {
     scale: 150,
-    cefr: 'B1',
+    band: 'Band 4',
     grade: 'Grade A (Distinction)',
   });
-  assert.deepEqual(calculateCambridgeScale(15, 30), {
+  assert.deepEqual(calculateScoreScale(15, 30), {
     scale: 125,
-    cefr: 'A2',
+    band: 'Band 2',
     grade: 'Grade C (Pass)',
   });
-  assert.deepEqual(calculateCambridgeScale(0, 30), {
+  assert.deepEqual(calculateScoreScale(0, 30), {
     scale: 100,
-    cefr: 'A1',
-    grade: 'Level A1 (Below A2)',
+    band: 'Band 1',
+    grade: 'Below Pass',
   });
 });
 
@@ -136,7 +136,7 @@ test('resultsToCsv formats valid UTF-8 BOM RFC-4180 CSV with escaped commas/quot
   const csv = resultsToCsv([report]);
   assert.ok(csv.startsWith('\uFEFFReport ID,Candidate Name'));
   assert.ok(csv.includes('"Tran, ""Bao"""'));
-  assert.ok(csv.includes('A2 Key Digital – Listening (Sample Test)'));
+  assert.ok(csv.includes('Digital Exam Demo – Listening (Sample Test)'));
 });
 
 test('validateImportedExams validates schema and rejects malformed payloads', () => {
@@ -212,16 +212,16 @@ test('cloneExamForManualEdit clones built-in exams to new IDs while preserving c
 });
 
 test('parseGeminiJson recovers trailing commas, fences, and unescaped newlines inside strings', () => {
-  const messy = '```json\n{\n  "title": "A2 Key\nReading",\n  "parts": [{"partNumber": 1,},],\n}\n```';
+  const messy = '```json\n{\n  "title": "Digital Exam\nReading",\n  "parts": [{"partNumber": 1,},],\n}\n```';
   const res = parseGeminiJson<{ title: string; parts: Array<{ partNumber: number }> }>(messy);
   assert.equal(res.repaired, true);
-  assert.equal(res.data.title, 'A2 Key\nReading');
+  assert.equal(res.data.title, 'Digital Exam\nReading');
   assert.equal(res.data.parts[0].partNumber, 1);
 });
 
 test('parseGeminiJson salvages completed questions when response is truncated mid-object', () => {
   const truncated = `{
-    "title": "Cambridge A2 Key",
+    "title": "Digital Exam Portal Demo",
     "skill": "reading_writing",
     "parts": [
       {
@@ -233,7 +233,7 @@ test('parseGeminiJson salvages completed questions when response is truncated mi
     truncated
   );
   assert.equal(res.repaired, true);
-  assert.equal(res.data.title, 'Cambridge A2 Key');
+  assert.equal(res.data.title, 'Digital Exam Portal Demo');
   assert.equal(res.data.parts[0].questions.length, 2);
   assert.equal(res.data.parts[0].questions[0].number, 1);
 });

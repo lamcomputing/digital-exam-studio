@@ -8,7 +8,7 @@ import type {
 import { sanitizeAudioUrl } from './audioHelper.ts';
 
 /**
- * Counts words accurately for Cambridge Writing Parts 6 & 7.
+ * Counts words accurately for Writing tasks.
  */
 export function countWords(input: string | undefined | null): number {
   if (!input) return 0;
@@ -18,7 +18,7 @@ export function countWords(input: string | undefined | null): number {
 }
 
 /**
- * Cambridge CEQ Inspera countdown display:
+ * Exam countdown display:
  * - Shows minutes only while > 60 seconds remain
  * - Shows seconds only during the final 60 seconds
  */
@@ -50,26 +50,26 @@ export function getAllQuestions(exam: Exam): FlattenedQuestion[] {
 }
 
 /**
- * Maps objective percentage (0..1) onto the Cambridge English Scale for A2 Key (100 - 150).
+ * Maps objective percentage (0..1) onto a normalized 100 - 150 Score Scale and level band.
  */
-export function calculateCambridgeScale(score: number, maxScore: number): {
+export function calculateScoreScale(score: number, maxScore: number): {
   scale: number;
-  cefr: string;
+  band: string;
   grade: string;
 } {
   const pct = maxScore > 0 ? Math.max(0, Math.min(1, score / maxScore)) : 0;
   const scale = Math.round(100 + pct * 50);
 
   if (scale >= 140) {
-    return { scale, cefr: 'B1', grade: 'Grade A (Distinction)' };
+    return { scale, band: 'Band 4', grade: 'Grade A (Distinction)' };
   }
   if (scale >= 133) {
-    return { scale, cefr: 'A2', grade: 'Grade B (Merit)' };
+    return { scale, band: 'Band 3', grade: 'Grade B (Merit)' };
   }
   if (scale >= 120) {
-    return { scale, cefr: 'A2', grade: 'Grade C (Pass)' };
+    return { scale, band: 'Band 2', grade: 'Grade C (Pass)' };
   }
-  return { scale, cefr: 'A1', grade: 'Level A1 (Below A2)' };
+  return { scale, band: 'Band 1', grade: 'Below Pass' };
 }
 
 /**
@@ -172,7 +172,7 @@ export function gradeExam(
     });
   });
 
-  const { scale, cefr, grade } = calculateCambridgeScale(score, maxScore);
+  const { scale, band, grade } = calculateScoreScale(score, maxScore);
   const now = new Date();
   const formattedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
     now.getDate()
@@ -181,7 +181,7 @@ export function gradeExam(
   ).padStart(2, '0')}`;
 
   return {
-    id: `CEQ-${Math.floor(100000 + Math.random() * 900000)}`,
+    id: `DEP-${Math.floor(100000 + Math.random() * 900000)}`,
     guestName: guestName.trim() || 'Guest Candidate',
     examId: exam.id,
     examTitle: exam.title,
@@ -189,7 +189,7 @@ export function gradeExam(
     score,
     maxScore,
     scale,
-    cefr: `${cefr} · ${grade}`,
+    cefr: `${band} · ${grade}`,
     durationSpentSec,
     partBreakdown,
     details,
@@ -208,7 +208,7 @@ const PAPER_INSTRUCTION_PATTERNS: RegExp[] = [
 
 /**
  * Strips paper-exam instructions ("Write on your answer sheet", etc.) and converts them
- * into clean Cambridge Digital (Inspera CEQ) instructions.
+ * into clean digital exam instructions.
  */
 export function sanitizePaperInstruction(rawText: string): {
   cleaned: string;
@@ -256,8 +256,8 @@ export function resultsToCsv(results: ScoreReport[]): string {
     'Skill',
     'Objective Score',
     'Max Score',
-    'Cambridge Scale',
-    'CEFR Band',
+    'Score Scale',
+    'Performance Band',
     'Submitted At',
   ];
 
@@ -335,7 +335,7 @@ export function validateImportedExams(
     }));
 
     validExams.push({
-      id: item.id && typeof item.id === 'string' ? item.id : `ceq-import-${Date.now()}-${i}`,
+      id: item.id && typeof item.id === 'string' ? item.id : `demo-import-${Date.now()}-${i}`,
       title: item.title.trim(),
       skill: item.skill,
       durationMinutes:
