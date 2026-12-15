@@ -1,0 +1,320 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Lato", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #f4f6f9;
+    color: #14213d;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Signature Inspera subtle top institutional accent ribbon */
+.inspera-ribbon {
+  height: 3px;
+  background: linear-gradient(90deg, #1b2e4b 0%, #4338ca 52%, #0d9488 100%);
+}
+
+/* Subtle architectural paper-grid texture for Inspera portal hero bands */
+.inspera-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Tactile Inspera card elevation */
+.inspera-card {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 20px -14px rgba(15, 23, 42, 0.14);
+}
+
+/* ============================================================================
+   Inspera CEQ Contrast Themes (Default, Inverted, Yellow-on-Black)
+   ============================================================================ */
+.ceq-theme-default {
+  --ceq-bg: #eef2f6;
+  --ceq-surface: #ffffff;
+  --ceq-subtle: #f7f9fc;
+  --ceq-dock: #ffffff;
+  --ceq-dock-border: #d5dde7;
+  --ceq-border: #d5dde7;
+  --ceq-border-soft: #e5eaf0;
+  --ceq-text: #162238;
+  --ceq-text-muted: #52627a;
+  --ceq-input-bg: #ffffff;
+  --ceq-input-border: #9fb0c5;
+  --ceq-input-text: #162238;
+  --ceq-option-hover: #f5f7ff;
+  --ceq-option-selected-bg: #eef2ff;
+  --ceq-option-selected-border: #4338ca;
+  --ceq-tile-bg: #f1f5f9;
+  --ceq-tile-text: #334155;
+  --ceq-tile-border: #cbd5e1;
+  --ceq-accent: #4338ca;
+  --ceq-accent-fg: #ffffff;
+  --ceq-hl-bg: #fde047;
+  --ceq-hl-text: #0f172a;
+}
+
+.ceq-theme-inverted {
+  --ceq-bg: #0f172a;
+  --ceq-surface: #1b263b;
+  --ceq-subtle: #131c2e;
+  --ceq-dock: #131c2e;
+  --ceq-dock-border: #334155;
+  --ceq-border: #3b4b63;
+  --ceq-border-soft: #29364a;
+  --ceq-text: #f8fafc;
+  --ceq-text-muted: #cbd5e1;
+  --ceq-input-bg: #0f172a;
+  --ceq-input-border: #64748b;
+  --ceq-input-text: #f8fafc;
+  --ceq-option-hover: #25334a;
+  --ceq-option-selected-bg: #312e81;
+  --ceq-option-selected-border: #818cf8;
+  --ceq-tile-bg: #1e293b;
+  --ceq-tile-text: #e2e8f0;
+  --ceq-tile-border: #475569;
+  --ceq-accent: #6366f1;
+  --ceq-accent-fg: #ffffff;
+  --ceq-hl-bg: #facc15;
+  --ceq-hl-text: #0f172a;
+}
+
+.ceq-theme-yellow-on-black {
+  --ceq-bg: #000000;
+  --ceq-surface: #080808;
+  --ceq-subtle: #111111;
+  --ceq-dock: #050505;
+  --ceq-dock-border: #facc15;
+  --ceq-border: #facc15;
+  --ceq-border-soft: #854d0e;
+  --ceq-text: #fef08a;
+  --ceq-text-muted: #fde047;
+  --ceq-input-bg: #000000;
+  --ceq-input-border: #facc15;
+  --ceq-input-text: #fef08a;
+  --ceq-option-hover: #1c1917;
+  --ceq-option-selected-bg: #2e2a00;
+  --ceq-option-selected-border: #ffff00;
+  --ceq-tile-bg: #0a0a0a;
+  --ceq-tile-text: #fef08a;
+  --ceq-tile-border: #ca8a04;
+  --ceq-accent: #facc15;
+  --ceq-accent-fg: #000000;
+  --ceq-hl-bg: #fef08a;
+  --ceq-hl-text: #000000;
+}
+
+.ceq-canvas {
+  background-color: var(--ceq-bg);
+  color: var(--ceq-text);
+}
+
+.ceq-surface {
+  background-color: var(--ceq-surface);
+  border-color: var(--ceq-border);
+  color: var(--ceq-text);
+}
+
+.ceq-subtle {
+  background-color: var(--ceq-subtle);
+  border-color: var(--ceq-border-soft);
+  color: var(--ceq-text);
+}
+
+.ceq-dock {
+  background-color: var(--ceq-dock);
+  border-color: var(--ceq-dock-border);
+  color: var(--ceq-text);
+}
+
+.ceq-muted {
+  color: var(--ceq-text-muted);
+}
+
+.ceq-input {
+  background-color: var(--ceq-input-bg);
+  border-color: var(--ceq-input-border);
+  color: var(--ceq-input-text);
+}
+
+.ceq-option {
+  border-color: var(--ceq-border);
+  background-color: var(--ceq-surface);
+  color: var(--ceq-text);
+}
+
+.ceq-option:hover {
+  background-color: var(--ceq-option-hover);
+  border-color: var(--ceq-option-selected-border);
+}
+
+.ceq-option-selected {
+  background-color: var(--ceq-option-selected-bg);
+  border-color: var(--ceq-option-selected-border);
+  color: var(--ceq-text);
+}
+
+.ceq-tab-active {
+  border-color: var(--ceq-accent);
+  color: var(--ceq-accent);
+}
+
+.ceq-tile {
+  background-color: var(--ceq-tile-bg);
+  color: var(--ceq-tile-text);
+  border-color: var(--ceq-tile-border);
+}
+
+.ceq-tile:hover {
+  border-color: var(--ceq-accent);
+}
+
+.ceq-tile-answered {
+  background-color: var(--ceq-accent);
+  border-color: var(--ceq-accent);
+  color: var(--ceq-accent-fg);
+}
+
+.ceq-tile-active {
+  box-shadow: 0 0 0 2px var(--ceq-dock), 0 0 0 4px var(--ceq-accent);
+}
+
+.ceq-btn-primary {
+  background-color: var(--ceq-accent);
+  color: var(--ceq-accent-fg);
+}
+
+.ceq-btn-primary:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.ceq-gap-filled {
+  background-color: var(--ceq-accent);
+  border-color: var(--ceq-accent);
+  color: var(--ceq-accent-fg);
+}
+
+/* Authentic CEQ Inspera Upper Rubric Bar */
+.ceq-rubric-bar {
+  background-color: var(--ceq-subtle);
+  border-color: var(--ceq-border);
+  color: var(--ceq-text);
+}
+
+/* Authentic CEQ Question Number Badge (span.order-number) */
+.ceq-order-badge {
+  background-color: var(--ceq-tile-bg);
+  color: var(--ceq-text);
+  border-color: var(--ceq-tile-border);
+}
+
+.ceq-order-badge-active {
+  background-color: var(--ceq-accent);
+  color: var(--ceq-accent-fg);
+  border-color: var(--ceq-accent);
+}
+
+/* Authentic CEQ Horizontal Double-Arrow Splitter Button (fa-arrows-h) */
+.ceq-resize-btn {
+  background-color: var(--ceq-surface);
+  border-color: var(--ceq-border);
+  color: var(--ceq-text-muted);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.ceq-resize-btn:hover,
+.ceq-resize-btn[data-dragging="true"] {
+  background-color: var(--ceq-accent);
+  border-color: var(--ceq-accent);
+  color: var(--ceq-accent-fg);
+}
+
+/* Authentic CEQ Footer Grouped Part Wrapper */
+.ceq-part-pill {
+  background-color: transparent;
+  color: var(--ceq-text-muted);
+  border-color: transparent;
+}
+
+.ceq-part-pill:hover {
+  background-color: var(--ceq-option-hover);
+  color: var(--ceq-text);
+}
+
+.ceq-part-group-selected {
+  background-color: var(--ceq-subtle);
+  border-color: var(--ceq-border);
+}
+
+/* Authentic CEQ Sub-question Item Tile with Bottom Progress Indicator Bar */
+.ceq-subq {
+  background-color: var(--ceq-surface);
+  color: var(--ceq-text);
+  border-color: var(--ceq-tile-border);
+  position: relative;
+}
+
+.ceq-subq:hover {
+  border-color: var(--ceq-accent);
+}
+
+.ceq-subq-answered {
+  background-color: var(--ceq-accent);
+  border-color: var(--ceq-accent);
+  color: var(--ceq-accent-fg);
+}
+
+.ceq-subq-active {
+  border-color: var(--ceq-accent);
+  box-shadow: inset 0 0 0 1.5px var(--ceq-accent);
+}
+
+mark.ceq-hl {
+  background-color: var(--ceq-hl-bg);
+  color: var(--ceq-hl-text);
+  padding: 0 2px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+/* Inspera Orange Corner Flag Bookmark */
+.inspera-flag-corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 11px 11px 0;
+  border-color: transparent #f59e0b transparent transparent;
+  border-top-right-radius: 3px;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
