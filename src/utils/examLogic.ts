@@ -5,6 +5,7 @@ import type {
   QuestionResultDetail,
   ScoreReport,
 } from '../types/exam';
+import { sanitizeAudioUrl } from './audioHelper.ts';
 
 /**
  * Counts words accurately for Cambridge Writing Parts 6 & 7.
@@ -323,6 +324,13 @@ export function validateImportedExams(
       rubricCode: p.rubricCode || `customPart${pIdx + 1}`,
       title: p.title || `Part ${pIdx + 1}`,
       instruction: sanitizePaperInstruction(p.instruction || '').cleaned,
+      audioUrl: sanitizeAudioUrl(p.audioUrl),
+      blocks: Array.isArray(p.blocks)
+        ? p.blocks.map((blk) => ({
+            ...blk,
+            audioUrl: blk.audioUrl ? sanitizeAudioUrl(blk.audioUrl) : undefined,
+          }))
+        : p.blocks,
       questions: Array.isArray(p.questions) ? p.questions : [],
     }));
 
@@ -336,6 +344,7 @@ export function validateImportedExams(
           : item.skill === 'listening'
             ? 35
             : 60,
+      audioUrl: sanitizeAudioUrl(item.audioUrl),
       status: item.status === 'draft' ? 'draft' : 'published',
       showAnswersAfterSubmit: Boolean(item.showAnswersAfterSubmit),
       source: 'imported',

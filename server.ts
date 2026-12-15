@@ -17,6 +17,12 @@ import {
   verifyAdminPassword,
   verifyAdminToken,
 } from './server/security.ts';
+import {
+  resolveSafeUploadFilePath,
+  resolveUploadsDir,
+  saveAudioBufferAtomic,
+  validateAudioUpload,
+} from './server/audio.ts';
 import { gradeExam, sanitizePaperInstruction, validateImportedExams } from './src/utils/examLogic.ts';
 import { extractPageNumber, normalizeBox2D } from './src/utils/imageCrop.ts';
 import { parseGeminiJson } from './src/utils/jsonRepair.ts';
@@ -51,6 +57,7 @@ function resolveWritableDataDir(): string {
 
 const DATA_DIR = resolveWritableDataDir();
 const STORE_FILE = path.join(DATA_DIR, 'portal-store.json');
+const UPLOADS_DIR = resolveUploadsDir(__dirname);
 
 interface ExamAttempt {
   id: string;
@@ -367,6 +374,36 @@ const scanRateLimiter = createLoginRateLimiter({
   maxAttempts: 20,
   windowMs: 60 * 60 * 1000, // 20 scans / hour
 });
+const ttsRateLimiter = createLoginRateLimiter({
+  maxAttempts: 40,
+  windowMs: 15 * 60 * 1000, // 40 TTS generations / 15 min per IP
+});
+
+const GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
+let cachedTtsClientKey = '';
+let cachedTtsClient: GoogleGenAI | null = null;
+
+function getTtsClient(): GoogleGenAI | null {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  if (cachedTtsClient && cachedTtsClientKey === apiKey) {
+    return cachedTtsClient;
+  }
+  // speechMetadata and speechConfig require v1beta on @google/genai >= 3.0.0
+  cachedTtsClient = new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+  cachedTtsClientKey = apiKey;
+  return cachedTtsClient;
+}
 
 function getConfiguredAdminPassword(): string {
   return (process.env.ADMIN_PASSWORD || '').trim();
@@ -687,6 +724,234 @@ async function createApp() {
     }
 
     res.status(outcome.status).json({ report: outcome.report });
+  });
+
+  // Serve uploaded & cached Listening audio files with Range support (essential for iOS/Android <audio>)
+  app.get('/uploads/:filename', (req, res) => {
+    const resolved = resolveSafeUploadFilePath(UPLOADS_DIR, req.params.filename);
+    if (!resolved.ok) {
+      res.status(400).json({ error: 'Tên file audio không hợp lệ.' });
+      return;
+    }
+    if (!fs.existsSync(resolved.filePath)) {
+      res.status(404).json({ error: 'Không tìm thấy file audio.' });
+      return;
+    }
+    res.setHeader('Content-Type', resolved.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.sendFile(resolved.filePath);
+  });
+
+  // Admin Audio Upload (.mp3, .m4a, .wav) saved atomically into server uploads/ directory
+  app.post(
+    '/api/admin/upload-audio',
+    requireAdmin,
+    express.raw({
+      type: [
+        'audio/mpeg',
+        'audio/mp3',
+        'audio/mp4',
+        'audio/x-m4a',
+        'audio/m4a',
+        'audio/aac',
+        'audio/wav',
+        'audio/x-wav',
+        'audio/wave',
+        'application/octet-stream',
+      ],
+      limit: '22mb',
+    }),
+    (req, res) => {
+      const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      const rawHeaderName =
+        typeof req.headers['x-file-name'] === 'string' ? req.headers['x-file-name'] : '';
+      let originalName = rawHeaderName;
+      try {
+        originalName = decodeURIComponent(rawHeaderName);
+      } catch {
+        // Keep raw header value if malformed percent-encoding
+      }
+      const contentType =
+        typeof req.headers['content-type'] === 'string' ? req.headers['content-type'] : undefined;
+
+      const validation = validateAudioUpload(buffer, originalName, contentType);
+      if (!validation.ok) {
+        res.status(validation.status).json({ error: validation.error });
+        return;
+      }
+
+      try {
+        const saved = saveAudioBufferAtomic(UPLOADS_DIR, buffer, validation.ext, 'audio');
+        res.status(201).json({
+          url: saved.url,
+          fileName: saved.fileName,
+          size: buffer.length,
+          mimeType: validation.mimeType,
+        });
+      } catch (err: unknown) {
+        console.error('[upload-audio] Failed to save audio file:', err);
+        res.status(500).json({ error: 'Không thể lưu file audio lên máy chủ.' });
+      }
+    }
+  );
+
+  // Gemini TTS Fallback for Listening parts on mobile devices without Web Speech API
+  app.post('/api/tts', async (req, res) => {
+    const isAdmin = isRequestAdminAuthenticated(req);
+    const examId = typeof req.body?.examId === 'string' ? req.body.examId.trim() : '';
+    const partNumber =
+      typeof req.body?.partNumber === 'number' ? req.body.partNumber : Number(req.body?.partNumber);
+    const blockId = typeof req.body?.blockId === 'string' ? req.body.blockId.trim() : '';
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+
+    let scriptText = '';
+    if (examId && Number.isFinite(partNumber)) {
+      const store = readStore();
+      const exam = store.exams.find((e) => e.id === examId);
+      if (!exam || (exam.status === 'draft' && !isAdmin)) {
+        res.status(404).json({
+          error: 'Không tìm thấy phần thi Listening tương ứng.',
+          fallbackToScript: true,
+        });
+        return;
+      }
+      const part = exam.parts.find((p) => p.partNumber === partNumber);
+      if (!part) {
+        res.status(404).json({
+          error: 'Không tìm thấy Part Listening tương ứng.',
+          fallbackToScript: true,
+        });
+        return;
+      }
+      if (blockId) {
+        const blk = (part.blocks || []).find((b) => b.id === blockId && b.type === 'audio');
+        scriptText = (blk?.audioScript || '').trim();
+      } else {
+        scriptText = (part.audioScript || '').trim();
+      }
+    } else if (isAdmin && rawText) {
+      scriptText = rawText;
+    } else {
+      res.status(400).json({
+        error: 'Thiếu thông tin phần nghe (examId, partNumber) để tạo giọng đọc AI.',
+        fallbackToScript: true,
+      });
+      return;
+    }
+
+    if (!scriptText) {
+      res.status(400).json({
+        error: 'Part này chưa có kịch bản lời thoại (Audio Script) để chuyển thành giọng nói.',
+        fallbackToScript: true,
+      });
+      return;
+    }
+
+    const boundedScript = scriptText.slice(0, 4000);
+    const cacheHash = crypto
+      .createHash('sha256')
+      .update(`v1:Kore:${boundedScript}`)
+      .digest('hex')
+      .slice(0, 20);
+    const cachedFilename = `tts-${cacheHash}.wav`;
+    const cachedFilePath = path.resolve(UPLOADS_DIR, cachedFilename);
+
+    if (
+      cachedFilePath.startsWith(path.resolve(UPLOADS_DIR) + path.sep) &&
+      fs.existsSync(cachedFilePath)
+    ) {
+      res.json({
+        url: `/uploads/${cachedFilename}`,
+        mimeType: 'audio/wav',
+        cached: true,
+        modelUsed: GEMINI_TTS_MODEL,
+      });
+      return;
+    }
+
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const rateCheck = ttsRateLimiter.check(clientIp);
+    if (!rateCheck.allowed) {
+      res.setHeader('Retry-After', String(rateCheck.retryAfterSec));
+      res.status(429).json({
+        error: 'Hệ thống đang giới hạn tốc độ tạo giọng đọc AI. Bạn có thể mở Audio Script để làm bài.',
+        fallbackToScript: true,
+      });
+      return;
+    }
+
+    const ttsClient = getTtsClient();
+    if (!ttsClient) {
+      res.status(503).json({
+        error:
+          'Máy chủ chưa cấu hình GEMINI_API_KEY cho giọng đọc AI. Vui lòng mở Audio Script để tiếp tục làm bài.',
+        fallbackToScript: true,
+      });
+      return;
+    }
+
+    ttsRateLimiter.recordFailure(clientIp);
+
+    try {
+      const { result: ttsResponse } = await callWithRetryAndFallback({
+        models: [GEMINI_TTS_MODEL],
+        maxRetriesPerModel: 1,
+        baseDelayMs: 900,
+        invoke: (modelName) =>
+          ttsClient.models.generateContent({
+            model: modelName,
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    text: boundedScript,
+                    speechMetadata: {
+                      style:
+                        'Clear, natural British English listening exam narrator speaking at a steady pace for A2 learners',
+                    },
+                  },
+                ],
+              },
+            ],
+            config: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: 'Kore' },
+                },
+              },
+            },
+          }),
+      });
+
+      const base64Audio =
+        ttsResponse.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      if (!base64Audio) {
+        res.status(502).json({
+          error: 'Gemini TTS không trả về dữ liệu âm thanh. Vui lòng mở Audio Script để tiếp tục.',
+          fallbackToScript: true,
+        });
+        return;
+      }
+
+      const wavBuffer = Buffer.from(base64Audio, 'base64');
+      const saved = saveAudioBufferAtomic(UPLOADS_DIR, wavBuffer, '.wav', 'tts', cacheHash);
+      res.json({
+        url: saved.url,
+        mimeType: 'audio/wav',
+        cached: false,
+        modelUsed: GEMINI_TTS_MODEL,
+      });
+    } catch (err: unknown) {
+      const formatted = formatUserFriendlyGeminiError(err);
+      console.warn('[tts] Gemini TTS failed:', err instanceof Error ? err.message : err);
+      res.status(formatted.status).json({
+        error: `${formatted.message} Bạn có thể mở Audio Script để tiếp tục làm bài.`,
+        fallbackToScript: true,
+      });
+    }
   });
 
   // Gemini Vision Scan Endpoint (Admin-only)

@@ -62,6 +62,8 @@ export function validateExamForAuthoring(exam: Exam): ExamValidationIssue[] {
 
     if (
       (part.type === 'listening_mcq' || part.type === 'listening_form') &&
+      !(part.audioUrl || '').trim() &&
+      !(exam.audioUrl || '').trim() &&
       !(part.audioScript || '').trim()
     ) {
       issues.push({
@@ -69,7 +71,7 @@ export function validateExamForAuthoring(exam: Exam): ExamValidationIssue[] {
         partIdx,
         partNumber: part.partNumber,
         severity: 'warning',
-        message: `Part ${part.partNumber} (Listening) chưa có kịch bản Audio để phát cho thí sinh.`,
+        message: `Part ${part.partNumber} (Listening) chưa có file Audio/URL hoặc kịch bản để phát cho thí sinh.`,
       });
     }
 

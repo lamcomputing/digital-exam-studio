@@ -25,6 +25,7 @@ import type {
   FreeFormLayout,
   FreeFormQuestionKind,
 } from '../types/exam';
+import { AudioSourceEditor } from './AudioSourceEditor';
 import { StoryPicturesSvg } from './StoryPicturesSvg';
 
 export type BuilderCropTarget =
@@ -69,6 +70,12 @@ interface LivePreviewCanvasProps {
   onStartPaperCrop: (target: BuilderCropTarget) => void;
   isAuditioningTts: boolean;
   onAuditionTts: (script: string) => void;
+  uploadingAudioKey: string | null;
+  onUploadAudio: (
+    targetKey: string,
+    file: File,
+    onDone: (url: string) => void
+  ) => Promise<void>;
 }
 
 const NEXT_OPTION_KEYS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -98,6 +105,8 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
   onStartPaperCrop,
   isAuditioningTts,
   onAuditionTts,
+  uploadingAudioKey,
+  onUploadAudio,
 }) => {
   const part = exam.parts[partIdx];
   const [fillTagDrafts, setFillTagDrafts] = useState<Record<string, string>>({});
@@ -882,11 +891,12 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
     }
 
     // blk.type === 'audio'
+    const blockUploadKey = `ff-audio-${partIdx}-${blk.id}`;
     return (
       <div
         key={blk.id}
         {...commonDragProps}
-        className={`group rounded-lg border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-2 hover:border-slate-300 ${dropRingClass}`}
+        className={`group rounded-lg border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-2.5 hover:border-slate-300 ${dropRingClass}`}
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 flex-1 min-w-0">
@@ -901,14 +911,16 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
             />
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => onAuditionTts(blk.audioScript || '')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#4338CA] text-white text-[11px] font-bold cursor-pointer"
-            >
-              {isAuditioningTts ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-              {isAuditioningTts ? 'Dừng' : 'Nghe thử'}
-            </button>
+            {blk.audioScript?.trim() && (
+              <button
+                type="button"
+                onClick={() => onAuditionTts(blk.audioScript || '')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#4338CA] text-white text-[11px] font-bold cursor-pointer"
+              >
+                {isAuditioningTts ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                {isAuditioningTts ? 'Dừng' : 'Nghe thử TTS'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onRemoveFreeFormBlock(partIdx, blk.id)}
@@ -919,11 +931,23 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
             </button>
           </div>
         </div>
+
+        <AudioSourceEditor
+          compact
+          label="File Audio gốc / Link URL"
+          audioUrl={blk.audioUrl}
+          onChangeAudioUrl={(nextUrl) => updateBlock({ audioUrl: nextUrl })}
+          isUploading={uploadingAudioKey === blockUploadKey}
+          onUploadFile={(file) =>
+            onUploadAudio(blockUploadKey, file, (url) => updateBlock({ audioUrl: url }))
+          }
+        />
+
         <textarea
-          rows={3}
+          rows={2}
           value={blk.audioScript || ''}
           onChange={(e) => updateBlock({ audioScript: e.target.value })}
-          placeholder="Nhập kịch bản lời thoại Tiếng Anh để trình duyệt đọc tự động cho thí sinh..."
+          placeholder="Kịch bản Audio Script (dự phòng đọc bằng TTS/Gemini hoặc mở script khi thiết bị không có audio gốc)..."
           className="w-full text-xs leading-relaxed bg-white border border-slate-200 rounded p-2 outline-none focus:border-[#4338CA]"
         />
       </div>
@@ -1308,32 +1332,51 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
 
     // 5. Listening MCQ & Listening Form
     if (part.type === 'listening_mcq' || part.type === 'listening_form') {
+      const partAudioUploadKey = `part-audio-${partIdx}`;
       return (
         <div className="p-5 sm:p-6 bg-white space-y-4 max-h-[580px] overflow-y-auto">
-          <div className="bg-[#F8FAFC] border border-slate-200 rounded-lg p-3.5 space-y-2 max-w-3xl mx-auto">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-display font-bold text-[#14213D]">
-                <Volume2 className="w-4 h-4 text-[#4338CA]" aria-hidden="true" />
-                Kịch bản Audio (TTS)
-              </span>
-              <button
-                type="button"
-                onClick={() => onAuditionTts(part.audioScript || '')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#4338CA] text-white text-xs font-bold cursor-pointer"
-              >
-                {isAuditioningTts ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                {isAuditioningTts ? 'Dừng' : 'Nghe thử'}
-              </button>
-            </div>
-            <textarea
-              rows={2}
-              value={part.audioScript || ''}
-              onChange={(e) =>
-                onUpdatePart(partIdx, (p) => ({ ...p, audioScript: e.target.value }))
+          <div className="bg-[#F8FAFC] border border-slate-200 rounded-lg p-3.5 space-y-3 max-w-3xl mx-auto">
+            <AudioSourceEditor
+              label={`File Audio gốc / URL cho Part ${part.partNumber}`}
+              audioUrl={part.audioUrl}
+              inheritedAudioUrl={exam.audioUrl}
+              onChangeAudioUrl={(nextUrl) =>
+                onUpdatePart(partIdx, (p) => ({ ...p, audioUrl: nextUrl }))
               }
-              placeholder="Nhập kịch bản lời thoại Tiếng Anh..."
-              className="w-full text-xs bg-white border border-slate-200 rounded p-2 outline-none focus:border-[#4338CA]"
+              isUploading={uploadingAudioKey === partAudioUploadKey}
+              onUploadFile={(file) =>
+                onUploadAudio(partAudioUploadKey, file, (url) =>
+                  onUpdatePart(partIdx, (p) => ({ ...p, audioUrl: url }))
+                )
+              }
             />
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-display font-bold text-[#14213D]">
+                  <Volume2 className="w-4 h-4 text-[#4338CA]" aria-hidden="true" />
+                  Kịch bản Audio Script (dự phòng TTS / Gemini Voice)
+                </span>
+                <button
+                  type="button"
+                  disabled={!(part.audioScript || '').trim()}
+                  onClick={() => onAuditionTts(part.audioScript || '')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#4338CA] disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                >
+                  {isAuditioningTts ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                  {isAuditioningTts ? 'Dừng' : 'Nghe thử TTS'}
+                </button>
+              </div>
+              <textarea
+                rows={2}
+                value={part.audioScript || ''}
+                onChange={(e) =>
+                  onUpdatePart(partIdx, (p) => ({ ...p, audioScript: e.target.value }))
+                }
+                placeholder="Nhập kịch bản lời thoại Tiếng Anh (dùng khi chưa có file audio gốc hoặc để mở Script dự phòng trên di động)..."
+                className="w-full text-xs bg-white border border-slate-200 rounded p-2 outline-none focus:border-[#4338CA]"
+              />
+            </div>
           </div>
 
           <div className="max-w-3xl mx-auto space-y-3">

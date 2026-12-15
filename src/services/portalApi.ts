@@ -204,3 +204,74 @@ export async function scanPaperExamWithGemini(params: {
   }
   return data as ScanResponsePayload;
 }
+
+export async function uploadAudioFileToServer(file: File): Promise<{
+  url: string;
+  fileName: string;
+  size: number;
+  mimeType: string;
+}> {
+  const res = await fetch('/api/admin/upload-audio', {
+    method: 'POST',
+    headers: buildAuthHeaders({
+      'Content-Type': file.type || 'application/octet-stream',
+      'X-File-Name': encodeURIComponent(file.name),
+    }),
+    body: file,
+  });
+  if (res.status === 401) {
+    clearStoredAdminToken();
+  }
+  const data = await parseJsonSafe<{
+    url?: string;
+    fileName?: string;
+    size?: number;
+    mimeType?: string;
+  }>(res);
+  if (!res.ok || !data.url) {
+    throw new Error(data.error || 'Không thể tải file audio lên máy chủ.');
+  }
+  return {
+    url: data.url,
+    fileName: data.fileName || file.name,
+    size: data.size ?? file.size,
+    mimeType: data.mimeType || file.type || 'audio/mpeg',
+  };
+}
+
+export async function generateGeminiTtsAudio(params: {
+  examId?: string;
+  partNumber?: number;
+  blockId?: string;
+  text?: string;
+}): Promise<{
+  url: string;
+  mimeType: string;
+  cached: boolean;
+  modelUsed: string;
+}> {
+  const res = await fetch('/api/tts', {
+    method: 'POST',
+    headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(params),
+  });
+  const data = await parseJsonSafe<{
+    url?: string;
+    mimeType?: string;
+    cached?: boolean;
+    modelUsed?: string;
+    fallbackToScript?: boolean;
+  }>(res);
+  if (!res.ok || !data.url) {
+    throw new Error(
+      data.error || 'Không thể tạo giọng đọc AI từ Gemini. Bạn có thể mở Audio Script để làm bài.'
+    );
+  }
+  return {
+    url: data.url,
+    mimeType: data.mimeType || 'audio/wav',
+    cached: Boolean(data.cached),
+    modelUsed: data.modelUsed || 'gemini-3.8-flash-lite-tts',
+  };
+}
+

@@ -1,16 +1,22 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Bookmark,
   CheckCircle2,
   AlertCircle,
+  FileText,
+  Loader2,
+  Sparkles,
   Volume2,
 } from 'lucide-react';
 import type { ExamPart, ExamQuestion, FreeFormBlock, ListeningFormRow } from '../types/exam';
 import { countWords } from '../utils/examLogic';
+import { detectWebSpeechSupport, sanitizeAudioUrl } from '../utils/audioHelper';
+import { generateGeminiTtsAudio } from '../services/portalApi';
 import { SplitPane } from './SplitPane';
 import { StoryPicturesSvg } from './StoryPicturesSvg';
 
 interface PartRendererProps {
+  examId?: string;
   part: ExamPart;
   answers: Record<string, string>;
   flagged: Record<string, boolean>;
@@ -134,7 +140,139 @@ function parseGapSegments(
   return parts;
 }
 
+const FreeFormAudioBlockCard: React.FC<{
+  examId?: string;
+  partNumber: number;
+  block: FreeFormBlock;
+}> = ({ examId, partNumber, block }) => {
+  const safeUrl = sanitizeAudioUrl(block.audioUrl);
+  const script = (block.audioScript || '').trim();
+  const [geminiUrl, setGeminiUrl] = useState<string | undefined>(undefined);
+  const [isLoading, setIsLoading] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [showScript, setShowScript] = useState(false);
+
+  const activeUrl = safeUrl || geminiUrl;
+
+  const triggerGemini = async (prefix: string) => {
+    if (!script) return;
+    setNotice(`${prefix} Đang tạo giọng đọc AI...`);
+    if (!examId) {
+      setNotice(`${prefix} Bạn có thể mở Audio Script để tiếp tục.`);
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const res = await generateGeminiTtsAudio({
+        examId,
+        partNumber,
+        blockId: block.id,
+      });
+      setGeminiUrl(res.url);
+      setNotice('');
+    } catch (err: unknown) {
+      setNotice(
+        err instanceof Error
+          ? err.message
+          : 'Không thể tạo giọng đọc AI. Bạn có thể mở Audio Script.'
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handlePlayTts = () => {
+    if (!script) return;
+    const support = detectWebSpeechSupport();
+    if (!support.supported) {
+      void triggerGemini(support.reason || 'Thiết bị không hỗ trợ Web Speech API.');
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(script);
+      utter.lang = 'en-GB';
+      utter.rate = 0.94;
+      utter.onerror = () => {
+        void triggerGemini('Giọng đọc trình duyệt gặp lỗi.');
+      };
+      window.speechSynthesis.speak(utter);
+    } catch {
+      void triggerGemini('Không thể phát giọng đọc trình duyệt.');
+    }
+  };
+
+  return (
+    <div className="ceq-subtle border rounded-lg p-3.5 sm:p-4 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Volume2 className="w-4 h-4 text-[#4338CA] shrink-0" aria-hidden="true" />
+          <span className="font-display font-bold text-sm truncate">
+            {block.title || 'Audio Recording'}
+          </span>
+        </div>
+
+        {!activeUrl && script && (
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={handlePlayTts}
+              className="ceq-btn-primary inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-display font-bold whitespace-nowrap cursor-pointer disabled:opacity-50"
+            >
+              {isLoading && <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />}
+              Nghe Audio
+            </button>
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => void triggerGemini('Chuyển sang giọng đọc AI:')}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-indigo-200 bg-indigo-50 text-[#4338CA] text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50"
+            >
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
+              Giọng AI
+            </button>
+          </div>
+        )}
+      </div>
+
+      {activeUrl && (
+        <audio
+          controls
+          preload="metadata"
+          controlsList="nodownload"
+          src={activeUrl}
+          className="w-full h-9"
+        />
+      )}
+
+      {notice && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs text-amber-900">
+          <span>{notice}</span>
+          {script && (
+            <button
+              type="button"
+              onClick={() => setShowScript((v) => !v)}
+              className="inline-flex items-center gap-1 font-display font-bold underline cursor-pointer shrink-0"
+            >
+              <FileText className="w-3 h-3" aria-hidden="true" />
+              {showScript ? 'Ẩn Audio Script' : 'Mở Audio Script'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {showScript && script && (
+        <div className="rounded-md bg-white border border-slate-200 p-3 text-xs leading-relaxed text-slate-800 whitespace-pre-line">
+          {script}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const PartRenderer: React.FC<PartRendererProps> = ({
+  examId,
   part,
   answers,
   flagged,
@@ -729,15 +867,6 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
 
     const qMap = new Map(part.questions.map((q) => [q.id, q]));
 
-    const speakAudioBlock = (script: string) => {
-      if (!script.trim() || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(script);
-      utter.lang = 'en-GB';
-      utter.rate = 0.94;
-      window.speechSynthesis.speak(utter);
-    };
-
     const renderFreeFormBlock = (blk: FreeFormBlock) => {
       if (blk.type === 'heading') {
         return (
@@ -797,24 +926,12 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
 
       if (blk.type === 'audio') {
         return (
-          <div
+          <FreeFormAudioBlockCard
             key={blk.id}
-            className="ceq-subtle border rounded-lg p-3.5 sm:p-4 flex items-center justify-between gap-3"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Volume2 className="w-4 h-4 text-[#4338CA] shrink-0" aria-hidden="true" />
-              <span className="font-display font-bold text-sm truncate">
-                {blk.title || 'Audio Recording'}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => speakAudioBlock(blk.audioScript || '')}
-              className="ceq-btn-primary px-3 py-1.5 rounded text-xs font-display font-bold whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Nghe Audio
-            </button>
-          </div>
+            examId={examId}
+            partNumber={part.partNumber}
+            block={blk}
+          />
         );
       }
 

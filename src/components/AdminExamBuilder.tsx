@@ -70,6 +70,9 @@ import {
   readImageFileAsCompressedDataUrl,
   renderPdfFileToPageImages,
 } from '../utils/pdfToImages';
+import { resolvePartAudioUrl, MAX_AUDIO_FILE_SIZE_MB } from '../utils/audioHelper';
+import { uploadAudioFileToServer } from '../services/portalApi';
+import { AudioSourceEditor } from './AudioSourceEditor';
 import { PartRenderer } from './PartRenderer';
 import {
   BuilderCropTarget,
@@ -145,8 +148,9 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [statusNotice, setStatusNotice] = useState('');
 
-  // Listening TTS audition
+  // Listening TTS audition & Audio file upload state
   const [isAuditioningTts, setIsAuditioningTts] = useState(false);
+  const [uploadingAudioKey, setUploadingAudioKey] = useState<string | null>(null);
 
   // Interactive Student Test Preview state
   const [previewAnswers, setPreviewAnswers] = useState<Record<string, string>>({});
@@ -487,6 +491,28 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
     utter.onerror = () => setIsAuditioningTts(false);
     setIsAuditioningTts(true);
     window.speechSynthesis.speak(utter);
+  };
+
+  const handleUploadAudioFile = async (
+    targetKey: string,
+    file: File,
+    onDone: (url: string) => void
+  ) => {
+    setErrorMsg('');
+    if (file.size > MAX_AUDIO_FILE_SIZE_MB * 1024 * 1024) {
+      setErrorMsg(`File audio vượt quá giới hạn ${MAX_AUDIO_FILE_SIZE_MB}MB.`);
+      return;
+    }
+    setUploadingAudioKey(targetKey);
+    try {
+      const uploaded = await uploadAudioFileToServer(file);
+      onDone(uploaded.url);
+      setStatusNotice(`Đã tải lên file audio "${file.name}" (${uploaded.url}).`);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể tải file audio lên máy chủ.');
+    } finally {
+      setUploadingAudioKey((prev) => (prev === targetKey ? null : prev));
+    }
   };
 
   // --- Direct Image Upload & Paper PDF/Image Cropper ---
@@ -852,7 +878,7 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <div className="pt-2 border-t border-slate-100 space-y-2.5">
             <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -867,6 +893,19 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
                 (mặc định tắt — thí sinh chỉ thấy câu nào đúng/sai)
               </span>
             </label>
+
+            <AudioSourceEditor
+              compact
+              label="Audio gốc cho toàn bộ đề thi (tùy chọn — dùng chung cho các Part Listening chưa có audio riêng)"
+              audioUrl={draft.audioUrl}
+              onChangeAudioUrl={(nextUrl) => updateExamMeta({ audioUrl: nextUrl })}
+              isUploading={uploadingAudioKey === 'exam-audio'}
+              onUploadFile={(file) =>
+                handleUploadAudioFile('exam-audio', file, (url) =>
+                  updateExamMeta({ audioUrl: url })
+                )
+              }
+            />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
@@ -1542,6 +1581,8 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
               onStartPaperCrop={startCropForTarget}
               isAuditioningTts={isAuditioningTts}
               onAuditionTts={handleAuditionTts}
+              uploadingAudioKey={uploadingAudioKey}
+              onUploadAudio={handleUploadAudioFile}
             />
           ) : (
             /* INTERACTIVE STUDENT TEST PREVIEW (Exact Guest Experience) */
@@ -1607,11 +1648,21 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
 
                 {activePart && (
                   <>
-                    <div className="ceq-rubric-bar border-b px-5 py-2 shrink-0">
-                      <div className="font-display text-xs sm:text-sm font-bold">
-                        Part {activePart.partNumber} · {activePart.title}
+                    <div className="ceq-rubric-bar border-b px-5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                      <div className="min-w-0">
+                        <div className="font-display text-xs sm:text-sm font-bold">
+                          Part {activePart.partNumber} · {activePart.title}
+                        </div>
+                        <p className="text-xs ceq-muted">{activePart.instruction}</p>
                       </div>
-                      <p className="text-xs ceq-muted">{activePart.instruction}</p>
+                      {resolvePartAudioUrl(activePart, draft) && (
+                        <audio
+                          controls
+                          preload="metadata"
+                          src={resolvePartAudioUrl(activePart, draft)}
+                          className="h-8 w-full sm:w-64"
+                        />
+                      )}
                     </div>
 
                     <div className="flex-1 min-h-0 flex overflow-hidden">

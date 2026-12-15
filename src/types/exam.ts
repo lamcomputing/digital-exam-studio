@@ -22,6 +22,7 @@ export interface FreeFormBlock {
   content?: string;
   imageDataUrl?: string;
   caption?: string;
+  audioUrl?: string;
   audioScript?: string;
   qId?: string;
 }
@@ -83,6 +84,7 @@ export interface ExamPart {
   passageBlocks?: PassageBlock[];
   passageTemplate?: string;
   passageHeaderMeta?: string;
+  audioUrl?: string;
   audioScript?: string;
   formTitle?: string;
   formRows?: ListeningFormRow[];
@@ -98,6 +100,7 @@ export interface Exam {
   title: string;
   skill: ExamSkill;
   durationMinutes: number;
+  audioUrl?: string;
   status?: 'draft' | 'published';
   showAnswersAfterSubmit?: boolean;
   source?: 'builtin' | 'scanned' | 'imported' | 'manual';
