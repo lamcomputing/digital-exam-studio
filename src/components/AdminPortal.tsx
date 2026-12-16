@@ -25,6 +25,7 @@ interface AdminPortalProps {
   onDeleteExam: (examId: string) => Promise<void>;
   onPreviewExam: (examId: string) => void;
   onInspectReport: (report: ScoreReport) => void;
+  onResultsUpdated: (results: ScoreReport[]) => void;
   onSwitchRole: () => void;
 }
 
@@ -39,6 +40,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   onDeleteExam,
   onPreviewExam,
   onInspectReport,
+  onResultsUpdated,
   onSwitchRole,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('scan');
@@ -66,13 +68,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     setEditingExam(exam);
     setActiveTab('builder');
   };
-
-  const avgScale =
-    results.length > 0
-      ? Math.round(results.reduce((acc, r) => acc + r.scale, 0) / results.length)
-      : null;
-  const passCount = results.filter((r) => r.scale >= 120).length;
-  const passRate = results.length > 0 ? Math.round((passCount / results.length) * 100) : null;
 
   return (
     <div className="min-h-screen bg-[#F4F6F9] text-[#14213D] flex flex-col">
@@ -169,45 +164,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         </button>
       </nav>
 
-      {/* Main Workspace with Enterprise Overview Strip (hidden in full-width Exam Studio) */}
+      {/* Main Workspace */}
       <main
         className={`${
           activeTab === 'builder' ? 'max-w-[1440px]' : 'max-w-7xl'
-        } w-full mx-auto px-3 sm:px-6 py-3 sm:py-4 space-y-3 sm:space-y-4 flex-1`}
+        } w-full mx-auto px-3 sm:px-6 py-4 space-y-4 flex-1`}
       >
-        {/* Clean 4-Metric KPI Strip */}
-        {activeTab !== 'builder' && (
-          <section
-            aria-label="Tổng quan hệ thống thi"
-            className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4"
-          >
-            <div className="bg-white border border-[#D5DDE7] rounded-lg px-3 py-2.5 sm:px-4 sm:py-3.5">
-              <div className="text-[11px] sm:text-xs font-semibold text-[#52627A]">Kho đề Digital</div>
-              <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#14213D] mt-0.5">
-                {exams.length}
-              </div>
-            </div>
-            <div className="bg-white border border-[#D5DDE7] rounded-lg px-3 py-2.5 sm:px-4 sm:py-3.5">
-              <div className="text-[11px] sm:text-xs font-semibold text-[#52627A]">Lượt thí sinh đã nộp</div>
-              <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#14213D] mt-0.5">
-                {results.length}
-              </div>
-            </div>
-            <div className="bg-white border border-[#D5DDE7] rounded-lg px-3 py-2.5 sm:px-4 sm:py-3.5">
-              <div className="text-[11px] sm:text-xs font-semibold text-[#52627A]">Thang điểm TB</div>
-              <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#4338CA] mt-0.5">
-                {avgScale !== null ? avgScale : '—'}
-              </div>
-            </div>
-            <div className="bg-white border border-[#D5DDE7] rounded-lg px-3 py-2.5 sm:px-4 sm:py-3.5">
-              <div className="text-[11px] sm:text-xs font-semibold text-[#52627A]">Tỷ lệ đạt (≥120)</div>
-              <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#0F766E] mt-0.5">
-                {passRate !== null ? `${passRate}%` : '—'}
-              </div>
-            </div>
-          </section>
-        )}
-
         {publishedBanner && (
           <div
             role="status"
@@ -256,7 +218,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           />
         )}
         {activeTab === 'results' && (
-          <AdminResultsTab results={results} onInspectReport={onInspectReport} />
+          <AdminResultsTab
+            results={results}
+            onInspectReport={onInspectReport}
+            onResultsUpdated={onResultsUpdated}
+          />
         )}
       </main>
     </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Check,
+  CheckCircle2,
   Clock,
   Columns2,
   Copy,
@@ -10,12 +11,14 @@ import {
   Play,
   Plus,
   Rows3,
+  Sparkles,
   Square,
   Trash2,
   Upload,
   Volume2,
   X,
 } from 'lucide-react';
+import { resolveQuestionAnswerSource } from '../utils/examLogic';
 import type {
   Exam,
   ExamPart,
@@ -136,7 +139,7 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
           merged.push(piece);
         }
       });
-      return { ...curr, correctList: merged };
+      return { ...curr, correctList: merged, answerSource: 'admin_confirmed' };
     });
     setFillTagDrafts((prev) => ({ ...prev, [q.id]: '' }));
   };
@@ -226,6 +229,8 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
     const opts = q.options || [];
     const accepted = q.correctList || [];
     const showExp = Boolean(openExpIds[q.id] || (q.explanation && q.explanation.trim()));
+    const answerSource = !isEssay ? resolveQuestionAnswerSource(q, exam.source) : undefined;
+    const isAiSuggested = answerSource === 'ai_suggested';
 
     const qKind: FreeFormQuestionKind =
       q.questionKind || (isMcq ? 'mcq' : isFill ? 'short_answer' : 'essay');
@@ -267,11 +272,47 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
         className={`group relative rounded-lg border transition p-3 sm:p-4 space-y-3 ${
           dragOverQIdx === qIdx
             ? 'border-t-2 border-t-[#4338CA] border-indigo-200 bg-indigo-50/20'
-            : isSelected
-              ? 'border-[#4338CA]/50 bg-white shadow-xs'
-              : 'border-slate-200/80 bg-white hover:border-slate-300'
+            : isAiSuggested
+              ? 'border-amber-400 bg-amber-50/45 shadow-xs'
+              : isSelected
+                ? 'border-[#4338CA]/50 bg-white shadow-xs'
+                : 'border-slate-200/80 bg-white hover:border-slate-300'
         }`}
       >
+        {/* AI-Suggested Answer Highlight Banner with Explanation & Explicit Confirmation */}
+        {isAiSuggested && (
+          <div
+            data-testid={`ai-suggested-banner-${q.number}`}
+            className="rounded-lg border border-amber-300 bg-amber-100/70 px-3 py-2 flex flex-wrap items-start justify-between gap-2 text-xs text-amber-950"
+          >
+            <div className="space-y-1 flex-1 min-w-[200px]">
+              <div className="flex items-center gap-1.5 font-display font-bold text-amber-900">
+                <Sparkles className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+                <span>AI đề xuất đáp án — Chưa xác nhận</span>
+              </div>
+              <p className="text-amber-900/90 leading-relaxed">
+                {q.explanation?.trim()
+                  ? q.explanation
+                  : 'Đáp án này do AI đề xuất vì không in sẵn trên đề giấy. Vui lòng kiểm tra lại và bấm xác nhận trước khi phát hành.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid={`confirm-ai-answer-${q.number}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onUpdateQuestion(partIdx, qIdx, (curr) => ({
+                  ...curr,
+                  answerSource: 'admin_confirmed',
+                }));
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white font-display font-bold text-[11px] transition shrink-0 cursor-pointer"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+              Xác nhận đáp án
+            </button>
+          </div>
+        )}
         {/* Question Header Row: Grip + Auto-numbered Badge + Inline Prompt + Hover Actions */}
         <div className="flex items-start gap-2">
           {(options?.draggable || options?.isFreeForm) && (
@@ -441,7 +482,11 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      onUpdateQuestion(partIdx, qIdx, (curr) => ({ ...curr, correct: opt.key }));
+                      onUpdateQuestion(partIdx, qIdx, (curr) => ({
+                        ...curr,
+                        correct: opt.key,
+                        answerSource: 'admin_confirmed',
+                      }));
                     }}
                     aria-pressed={isCorrect}
                     aria-label={`Chọn lựa chọn ${optIdx + 1} câu ${q.number} làm đáp án đúng`}
@@ -538,6 +583,7 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
                       onUpdateQuestion(partIdx, qIdx, (curr) => ({
                         ...curr,
                         correctList: (curr.correctList || []).filter((_, i) => i !== aIdx),
+                        answerSource: 'admin_confirmed',
                       }))
                     }
                     aria-label={`Xóa đáp án ${ans}`}
@@ -624,6 +670,11 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
               />
             )}
           </div>
+          {answerSource && !isAiSuggested && (
+            <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap shrink-0">
+              {answerSource === 'printed' ? 'Nguồn: In trên đề' : 'Nguồn: Admin đã xác nhận'}
+            </span>
+          )}
           {options?.isFreeForm && (
             <select
               aria-label={`Đổi loại câu hỏi ${q.number}`}
@@ -948,7 +999,7 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
           rows={2}
           value={blk.audioScript || ''}
           onChange={(e) => updateBlock({ audioScript: e.target.value })}
-          placeholder="Kịch bản Audio Script (dự phòng đọc bằng TTS/Gemini hoặc mở script khi thiết bị không có audio gốc)..."
+          placeholder="Kịch bản lời thoại (chỉ lưu trên máy chủ để tạo giọng đọc AI, không gửi cho thí sinh)..."
           className="w-full text-xs leading-relaxed bg-white border border-slate-200 rounded p-2 outline-none focus:border-[#4338CA]"
         />
       </div>
@@ -1088,6 +1139,72 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
               placeholder="Tiêu đề bài đọc..."
               className="w-full font-display text-xl font-extrabold text-[#14213D] bg-transparent border-b border-transparent hover:border-slate-200 focus:border-[#4338CA] outline-none pb-1"
             />
+            {part.storyImages && part.storyImages.length > 0 && (
+              <div className="space-y-2 bg-slate-50 border border-slate-200 rounded-lg p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                    Ảnh minh họa Part {part.partNumber} ({part.storyImages.length})
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onDirectImageUpload({
+                          kind: 'story_add',
+                          partIdx,
+                          label: `Ảnh Part ${part.partNumber}`,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                    >
+                      <Upload className="w-3 h-3" />
+                      Tải ảnh
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onStartPaperCrop({
+                          kind: 'story_add',
+                          partIdx,
+                          label: `Ảnh Part ${part.partNumber}`,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-indigo-200 bg-indigo-50 text-[11px] font-semibold text-[#4338CA] cursor-pointer"
+                    >
+                      <Crop className="w-3 h-3" />
+                      Cắt đề
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {part.storyImages.map((imgUrl, idx) => (
+                    <div
+                      key={idx}
+                      className="relative bg-white border border-slate-200 rounded-md p-1.5"
+                    >
+                      <img
+                        src={imgUrl}
+                        alt={`Ảnh minh họa Part ${part.partNumber} - ${idx + 1}`}
+                        className="w-full h-24 object-contain rounded"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdatePart(partIdx, (p) => ({
+                            ...p,
+                            storyImages: (p.storyImages || []).filter((_, i) => i !== idx),
+                          }))
+                        }
+                        aria-label={`Xóa ảnh ${idx + 1}`}
+                        className="absolute top-1 right-1 p-0.5 rounded bg-white/90 text-rose-600 border border-slate-200 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             {blocks.map((block, bIdx) => (
               <div
                 key={bIdx}
@@ -1237,11 +1354,11 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
       return (
         <div className="grid lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 min-h-[440px] bg-white">
           <div className="p-5 sm:p-6 space-y-4">
-            {part.type === 'writing_pictures' && (
+            {(part.type === 'writing_pictures' || storyImgs.length > 0) && (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-display text-xs font-bold uppercase tracking-wide text-slate-500">
-                    3 bức tranh câu chuyện ({storyImgs.length})
+                    Ảnh minh họa Part {part.partNumber} ({storyImgs.length})
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button

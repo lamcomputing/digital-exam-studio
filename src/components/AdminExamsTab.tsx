@@ -11,7 +11,11 @@ import {
   Upload,
 } from 'lucide-react';
 import type { Exam } from '../types/exam';
-import { getAllQuestions, validateImportedExams } from '../utils/examLogic';
+import {
+  findUnconfirmedAiQuestions,
+  getAllQuestions,
+  validateImportedExams,
+} from '../utils/examLogic';
 
 interface AdminExamsTabProps {
   exams: Exam[];
@@ -216,13 +220,31 @@ export const AdminExamsTab: React.FC<AdminExamsTabProps> = ({
             {filtered.map((ex) => {
               const qCount = getAllQuestions(ex).length;
               const isBuiltin = ex.source === 'builtin';
+              const isDraft = ex.status === 'draft';
+              const unconfirmedCount = findUnconfirmedAiQuestions(ex).length;
               return (
                 <div
                   key={ex.id}
                   className="p-4 sm:px-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 transition"
                 >
                   <div className="space-y-1 min-w-0">
-                    <div className="font-bold text-sm text-slate-900 truncate">{ex.title}</div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-sm text-slate-900 truncate">{ex.title}</span>
+                      <span
+                        className={`text-[11px] font-display font-bold px-2 py-0.5 rounded border ${
+                          isDraft
+                            ? 'bg-amber-50 border-amber-300 text-amber-900'
+                            : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        }`}
+                      >
+                        {isDraft ? 'Bản nháp' : 'Đã phát hành'}
+                      </span>
+                      {unconfirmedCount > 0 && (
+                        <span className="text-[11px] font-semibold text-amber-800">
+                          · {unconfirmedCount} câu AI chờ xác nhận
+                        </span>
+                      )}
+                    </div>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-mono tabular-nums">
                       <span>{ex.skill === 'listening' ? 'Listening' : 'Reading & Writing'}</span>
                       <span aria-hidden="true">·</span>

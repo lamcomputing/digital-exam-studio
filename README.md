@@ -8,7 +8,7 @@ A full-stack demo web application for online language assessments (Reading, Writ
 
 - **Candidate Exam Workspace**
   - Responsive split-pane layout (resizable on desktop, stacked for mobile) with question bookmarking, notes drawer, text-highlight quoting, contrast modes, font scaling, and minute-level countdown timer.
-  - Supports Notice/Sign cards, Reading passages, MCQ & Open Cloze (`{{gap:N}}`), Listening audio players (native `<audio>` for uploaded/URL files with automatic Gemini TTS and Audio Script fallback on mobile), Writing tasks, and customizable Free-Form 1-column / 2-column layouts.
+  - Supports Notice/Sign cards, Reading passages, MCQ & Open Cloze (`{{gap:N}}`), Listening audio players (native `<audio>` for uploaded/URL files with server-side Gemini TTS audio generation; audio scripts stay strictly server-side), Writing tasks, and customizable Free-Form 1-column / 2-column layouts.
 - **WYSIWYG Exam Builder & AI Digitizer (Admin)**
   - Visual live-preview studio with collapsible Part/Question dropdowns, drag-and-drop reordering, structured part templates, Free-Form block builder, direct `.mp3`/`.m4a`/`.wav` audio upload or URL linking, and interactive PDF/image stimulus cropper.
   - Server-side Gemini Vision pipeline with automatic bounding-box extraction, JSON repair, retry/model failover, and SHA-256 response caching.
@@ -21,7 +21,8 @@ A full-stack demo web application for online language assessments (Reading, Writ
 ## Tech Stack
 
 - **Frontend:** React 19, TypeScript, Tailwind CSS v4, Vite, Lucide Icons, `pdfjs-dist`
-- **Backend:** Node.js (v22+), Express, TypeScript, `@google/genai`
+- **Backend:** Node.js (`>=22.18.0`, native TypeScript execution for `npm start`), Express, TypeScript, `@google/genai`
+- **Package Manager:** `npm` (locked via `package-lock.json`)
 - **Testing:** Node built-in test runner (`node:test`) via `tsx`
 
 ## Environment Variables
@@ -36,10 +37,12 @@ Copy `.env.example` to `.env` (or configure via your hosting platform's Secrets 
 | `GEMINI_SCAN_MODELS` | Optional | Comma-separated failover model chain for Vision scan. |
 | `PORT` | Optional | Listening port (defaults to `3000`). |
 
-## Scripts
+## Requirements & Scripts
+
+Requires **Node.js >= 22.18.0** and **npm**.
 
 ```bash
-# Install dependencies
+# Install dependencies (uses package-lock.json)
 npm install
 
 # Run development server (Express + Vite middleware on port 3000)
@@ -54,7 +57,7 @@ npm test
 # Build production frontend bundle
 npm run build
 
-# Start production server (serves dist/ + API on PORT)
+# Start production server (serves dist/ + API on PORT using Node >=22.18.0)
 NODE_ENV=production npm start
 ```
 

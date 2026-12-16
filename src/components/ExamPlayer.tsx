@@ -6,7 +6,6 @@ import {
   Check,
   ChevronRight,
   Clock,
-  FileText,
   Headphones,
   LayoutGrid,
   Loader2,
@@ -24,7 +23,7 @@ import {
   getAdjacentExamStep,
   getAllQuestions,
 } from '../utils/examLogic';
-import { detectWebSpeechSupport, resolvePartAudioUrl } from '../utils/audioHelper';
+import { resolvePartAudioUrl } from '../utils/audioHelper';
 import { startExamAttempt, submitExamAttempt } from '../services/portalApi';
 import { APP_BADGE } from '../config/brand';
 import { ListeningAudioBar } from './ListeningAudioBar';
@@ -114,9 +113,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
   const [audioBanner, setAudioBanner] = useState<{
     tone: 'amber' | 'indigo';
     message: string;
-    showScriptButton: boolean;
   } | null>(null);
-  const [showAudioScriptModal, setShowAudioScriptModal] = useState(false);
 
   // Server-authoritative Attempt state
   const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -136,27 +133,8 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
   const isSubmittingRef = useRef(false);
 
   const stopSpeech = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // Ignore teardown errors
-      }
-    }
     setAudioStopSignal((n) => n + 1);
   };
-
-  useEffect(() => {
-    return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // Ignore teardown errors
-        }
-      }
-    };
-  }, []);
 
   // Register attempt start time on server as soon as candidate starts the exam
   useEffect(() => {
@@ -236,7 +214,6 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
   const handleSwitchPart = (idx: number, targetQuestionNum?: number) => {
     stopSpeech();
     setAudioBanner(null);
-    setShowAudioScriptModal(false);
     setCurrentPartIdx(idx);
     const nextPart = exam.parts[idx];
     const nextQ = targetQuestionNum ?? nextPart?.questions[0]?.number ?? null;
@@ -262,21 +239,6 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
 
   const handleTestSoundCheck = () => {
     playSoundCheckTone(audioVolume);
-    const speechSupport = detectWebSpeechSupport();
-    if (speechSupport.supported) {
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(
-          'Sound check. You should hear this voice clearly before starting your Listening test.'
-        );
-        utter.lang = 'en-GB';
-        utter.rate = 0.94;
-        utter.volume = audioVolume;
-        window.speechSynthesis.speak(utter);
-      } catch {
-        // Web Audio chime already played as sound check
-      }
-    }
     setSoundCheckTested(true);
   };
 
@@ -375,13 +337,8 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
             </div>
 
             {soundCheckTested && (
-              <div className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 space-y-1">
-                <div>Âm thanh kiểm tra đã phát. Nhấn &ldquo;Bắt đầu thi&rdquo; khi bạn nghe rõ.</div>
-                {!detectWebSpeechSupport().supported && (
-                  <div className="font-normal text-emerald-800">
-                    Thiết bị di động này không bật giọng đọc hệ thống — hệ thống sẽ tự động dùng file Audio gốc, giọng đọc AI (Gemini) hoặc Audio Script dự phòng.
-                  </div>
-                )}
+              <div className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                Âm thanh kiểm tra đã phát. Nhấn &ldquo;Bắt đầu thi&rdquo; khi bạn nghe rõ.
               </div>
             )}
 
@@ -610,13 +567,21 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
           </p>
         </div>
 
-        {/* Listening Audio Controller: Native <audio> OR Web Speech -> Gemini TTS + Script fallback */}
-        {(resolvePartAudioUrl(currentPart, exam) || currentPart.audioScript) && (
+        {/* Listening Audio Controller: Native <audio> OR server-side POST /api/tts (no client script) */}
+        {(exam.skill === 'listening' ||
+          currentPart.type === 'listening_mcq' ||
+          currentPart.type === 'listening_form' ||
+          Boolean(resolvePartAudioUrl(currentPart, exam)) ||
+          Boolean(currentPart.hasAudio)) && (
           <ListeningAudioBar
             examId={exam.id}
             partNumber={currentPart.partNumber}
             nativeAudioUrl={resolvePartAudioUrl(currentPart, exam)}
-            audioScript={currentPart.audioScript}
+            hasAudio={Boolean(
+              currentPart.hasAudio ||
+                resolvePartAudioUrl(currentPart, exam) ||
+                currentPart.audioScript?.trim()
+            )}
             audioVolume={audioVolume}
             onVolumeChange={setAudioVolume}
             playsUsed={playsUsed}
@@ -627,7 +592,6 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
               }))
             }
             stopSignal={audioStopSignal}
-            onOpenScriptModal={() => setShowAudioScriptModal(true)}
             onBannerChange={setAudioBanner}
           />
         )}
@@ -644,27 +608,14 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
           }`}
         >
           <span className="leading-snug flex-1 min-w-[200px]">{audioBanner.message}</span>
-          <div className="flex items-center gap-2 shrink-0">
-            {audioBanner.showScriptButton && currentPart.audioScript && (
-              <button
-                type="button"
-                data-testid="open-audio-script-btn"
-                onClick={() => setShowAudioScriptModal(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#14213D] hover:bg-slate-800 text-white text-[11px] font-display font-bold transition whitespace-nowrap cursor-pointer"
-              >
-                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                Mở Audio Script
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setAudioBanner(null)}
-              aria-label="Đóng thông báo âm thanh"
-              className="p-0.5 rounded hover:bg-black/10 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setAudioBanner(null)}
+            aria-label="Đóng thông báo âm thanh"
+            className="p-0.5 rounded hover:bg-black/10 cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
         </div>
       )}
 
@@ -1054,56 +1005,6 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
                 className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-display font-bold cursor-pointer"
               >
                 Thoát
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Mobile Fallback Audio Script Modal */}
-      {showAudioScriptModal && currentPart?.audioScript && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="audio-script-dialog-title"
-          data-testid="audio-script-modal"
-          className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-3 sm:p-4"
-        >
-          <div className="bg-white text-slate-900 rounded-xl max-w-lg w-full max-h-[82vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="px-4 py-3 bg-[#14213D] text-white flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <FileText className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
-                <h2
-                  id="audio-script-dialog-title"
-                  className="font-display text-sm font-extrabold truncate"
-                >
-                  Audio Script · Part {currentPart.partNumber}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAudioScriptModal(false)}
-                aria-label="Đóng Audio Script"
-                className="p-1 rounded bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-            <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
-              <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-                Chế độ dự phòng Audio Script giúp bạn tiếp tục hoàn thành phần Listening khi thiết bị di động không phát được giọng đọc tự động.
-              </p>
-              <div className="text-sm leading-[1.8] text-[#14213D] whitespace-pre-line font-sans">
-                {currentPart.audioScript}
-              </div>
-            </div>
-            <div className="px-4 py-2.5 border-t border-slate-200 bg-slate-50 flex justify-end shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowAudioScriptModal(false)}
-                className="px-4 py-1.5 rounded-lg bg-[#4338CA] hover:bg-[#3730A3] text-white text-xs font-display font-bold cursor-pointer"
-              >
-                Đóng Script
               </button>
             </div>
           </div>

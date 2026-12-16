@@ -196,13 +196,37 @@ export function sanitizeExamForPublic(exam: Exam): Exam {
     const {
       confidence: _partConf,
       originalPaperInstruction: _origInstr,
+      audioScript,
+      blocks,
       ...publicPartBase
     } = part;
+
+    const partHasAudio = Boolean(
+      (part.audioUrl && part.audioUrl.trim()) ||
+        (audioScript && audioScript.trim()) ||
+        (exam.audioUrl && exam.audioUrl.trim())
+    );
+
+    const publicBlocks = Array.isArray(blocks)
+      ? blocks.map((blk) => {
+          const { audioScript: blkScript, ...publicBlkBase } = blk;
+          if (blk.type === 'audio' || blk.audioUrl || blkScript) {
+            return {
+              ...publicBlkBase,
+              hasAudio: Boolean(
+                (blk.audioUrl && blk.audioUrl.trim()) || (blkScript && blkScript.trim())
+              ),
+            };
+          }
+          return publicBlkBase;
+        })
+      : blocks;
 
     const publicQuestions: ExamQuestion[] = part.questions.map((q) => {
       const {
         correct: _correct,
         correctList: _correctList,
+        answerSource: _answerSource,
         confidence: _qConf,
         explanation: _explanation,
         ...publicQuestionBase
@@ -212,6 +236,8 @@ export function sanitizeExamForPublic(exam: Exam): Exam {
 
     return {
       ...publicPartBase,
+      hasAudio: partHasAudio,
+      ...(publicBlocks !== undefined ? { blocks: publicBlocks } : {}),
       questions: publicQuestions,
     };
   });
@@ -242,6 +268,52 @@ export function isSubmissionLate(
 ): boolean {
   const elapsedSec = Math.max(0, Math.floor((submittedAtMs - startedAtMs) / 1000));
   return elapsedSec > durationMinutes * 60 + graceSec;
+}
+
+export interface AttemptRecordLike {
+  id: string;
+  startedAtMs: number;
+  durationMinutes: number;
+  submittedAtMs?: number;
+}
+
+/**
+ * Trims the attempts array safely when it exceeds maxCount:
+ * - NEVER evicts active in-progress attempts (not submitted and still within duration + grace period).
+ * - Only evicts the oldest already-submitted or expired attempts.
+ * Assumes `attempts` is ordered newest-first.
+ */
+export function evictFinishedOrExpiredAttempts<T extends AttemptRecordLike>(
+  attempts: T[],
+  maxCount: number,
+  nowMs: number = Date.now()
+): T[] {
+  if (attempts.length <= maxCount) {
+    return attempts;
+  }
+
+  let activeCount = 0;
+  const isActiveFlags = attempts.map((a) => {
+    const active =
+      typeof a.submittedAtMs !== 'number' && !isSubmissionLate(a.startedAtMs, nowMs, a.durationMinutes);
+    if (active) activeCount += 1;
+    return active;
+  });
+
+  const allowedEvictable = Math.max(0, maxCount - activeCount);
+  let keptEvictable = 0;
+  const result: T[] = [];
+
+  for (let i = 0; i < attempts.length; i++) {
+    if (isActiveFlags[i]) {
+      result.push(attempts[i]);
+    } else if (keptEvictable < allowedEvictable) {
+      result.push(attempts[i]);
+      keptEvictable += 1;
+    }
+  }
+
+  return result;
 }
 
 /**

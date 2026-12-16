@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { Exam, ExamSkill, ScoreReport } from '../types/exam';
 import { getAllQuestions } from '../utils/examLogic';
+import { fetchCandidateReportByAttemptId } from '../services/portalApi';
 import { APP_BADGE, APP_FULL_TITLE, DISCLAIMER_TEXT } from '../config/brand';
 
 interface GuestHomeProps {
@@ -38,6 +39,30 @@ export const GuestHome: React.FC<GuestHomeProps> = ({
   const [skillFilter, setSkillFilter] = useState<SkillFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [briefingExam, setBriefingExam] = useState<Exam | null>(null);
+  const [attemptLookupCode, setAttemptLookupCode] = useState('');
+  const [attemptLookupLoading, setAttemptLookupLoading] = useState(false);
+  const [attemptLookupError, setAttemptLookupError] = useState('');
+
+  const handleLookupAttempt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = attemptLookupCode.trim();
+    if (!trimmed) {
+      setAttemptLookupError('Vui lòng nhập mã lượt thi (ví dụ: ATT-...).');
+      return;
+    }
+    setAttemptLookupLoading(true);
+    setAttemptLookupError('');
+    try {
+      const report = await fetchCandidateReportByAttemptId(trimmed);
+      onViewReport(report);
+    } catch (err: unknown) {
+      setAttemptLookupError(
+        err instanceof Error ? err.message : 'Không tìm thấy báo cáo cho mã lượt thi này.'
+      );
+    } finally {
+      setAttemptLookupLoading(false);
+    }
+  };
 
   const myResults = useMemo(
     () => recentResults.filter((r) => r.guestName.toLowerCase() === guestName.toLowerCase()),
@@ -243,6 +268,51 @@ export const GuestHome: React.FC<GuestHomeProps> = ({
               </article>
             );
           })}
+        </section>
+
+        {/* Candidate Report Lookup by Attempt ID */}
+        <section
+          aria-label="Tra cứu kết quả theo mã lượt làm bài"
+          className="bg-white border border-[#D5DDE7] rounded-xl p-4 sm:p-5 space-y-2.5"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-sm font-bold text-[#14213D]">
+                Tra cứu báo cáo &amp; điểm Writing theo mã lượt thi
+              </h2>
+              <p className="text-xs text-[#52627A]">
+                Nhập mã lượt làm bài (VD: <span className="font-mono">ATT-...</span>) để xem lại báo cáo và điểm Writing sau khi giáo viên chấm.
+              </p>
+            </div>
+          </div>
+          <form onSubmit={handleLookupAttempt} className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              data-testid="attempt-lookup-input"
+              value={attemptLookupCode}
+              onChange={(e) => {
+                setAttemptLookupCode(e.target.value);
+                if (attemptLookupError) setAttemptLookupError('');
+              }}
+              placeholder="Nhập mã lượt làm bài (VD: ATT-1A2B3C4D5E6F)"
+              aria-label="Mã lượt làm bài"
+              className="flex-1 px-3 py-2 text-xs sm:text-sm font-mono bg-[#F8FAFC] border border-[#D5DDE7] rounded-lg focus:border-[#4338CA] focus:bg-white outline-none"
+            />
+            <button
+              type="submit"
+              disabled={attemptLookupLoading}
+              data-testid="attempt-lookup-btn"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#14213D] hover:bg-slate-800 disabled:opacity-50 text-white text-xs sm:text-sm font-display font-bold transition cursor-pointer whitespace-nowrap"
+            >
+              <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              {attemptLookupLoading ? 'Đang tra cứu...' : 'Xem kết quả'}
+            </button>
+          </form>
+          {attemptLookupError && (
+            <div role="alert" className="text-xs font-semibold text-rose-700">
+              {attemptLookupError}
+            </div>
+          )}
         </section>
 
         {/* Compact Recent Results List */}

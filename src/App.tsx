@@ -209,6 +209,7 @@ export default function App() {
         setReportReturnScreen('admin');
         setScreen('report');
       }}
+      onResultsUpdated={setAdminResults}
       onSwitchRole={handleSwitchRole}
     />
   );

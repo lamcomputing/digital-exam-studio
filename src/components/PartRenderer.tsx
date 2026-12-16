@@ -3,14 +3,12 @@ import {
   Bookmark,
   CheckCircle2,
   AlertCircle,
-  FileText,
   Loader2,
-  Sparkles,
   Volume2,
 } from 'lucide-react';
 import type { ExamPart, ExamQuestion, FreeFormBlock, ListeningFormRow } from '../types/exam';
 import { countWords } from '../utils/examLogic';
-import { detectWebSpeechSupport, sanitizeAudioUrl } from '../utils/audioHelper';
+import { sanitizeAudioUrl } from '../utils/audioHelper';
 import { generateGeminiTtsAudio } from '../services/portalApi';
 import { SplitPane } from './SplitPane';
 import { StoryPicturesSvg } from './StoryPicturesSvg';
@@ -139,27 +137,65 @@ function parseGapSegments(
   return parts;
 }
 
+const PartVisualGallery: React.FC<{
+  images?: string[];
+  partNumber: number;
+}> = ({ images, partNumber }) => {
+  if (!images || images.length === 0) return null;
+  return (
+    <div
+      className={`grid gap-3 ${
+        images.length === 1
+          ? 'grid-cols-1'
+          : images.length === 2
+            ? 'grid-cols-1 sm:grid-cols-2'
+            : 'grid-cols-1 sm:grid-cols-3'
+      }`}
+    >
+      {images.map((imgUrl, idx) => (
+        <figure
+          key={idx}
+          className="bg-white border border-slate-200 rounded-lg p-2 space-y-1.5 shadow-xs"
+        >
+          <img
+            src={imgUrl}
+            alt={`Hình minh họa Part ${partNumber} - ảnh ${idx + 1}`}
+            className="w-full max-h-[320px] h-auto rounded object-contain bg-white mx-auto"
+          />
+          {images.length > 1 && (
+            <figcaption className="text-center font-mono text-[11px] font-bold text-slate-600">
+              Picture {idx + 1}
+            </figcaption>
+          )}
+        </figure>
+      ))}
+    </div>
+  );
+};
+
 const FreeFormAudioBlockCard: React.FC<{
   examId?: string;
   partNumber: number;
   block: FreeFormBlock;
 }> = ({ examId, partNumber, block }) => {
   const safeUrl = sanitizeAudioUrl(block.audioUrl);
-  const script = (block.audioScript || '').trim();
+  const hasAudio = Boolean(safeUrl || block.hasAudio || block.audioScript?.trim());
   const [geminiUrl, setGeminiUrl] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false);
   const [notice, setNotice] = useState('');
-  const [showScript, setShowScript] = useState(false);
 
   const activeUrl = safeUrl || geminiUrl;
 
-  const triggerGemini = async (prefix: string) => {
-    if (!script) return;
-    setNotice(`${prefix} Đang tạo giọng đọc AI...`);
-    if (!examId) {
-      setNotice(`${prefix} Bạn có thể mở Audio Script để tiếp tục.`);
+  const triggerServerTts = async () => {
+    if (!hasAudio) {
+      setNotice('Mục nghe này hiện chưa có tệp âm thanh khả dụng.');
       return;
     }
+    if (!examId) {
+      setNotice('Không thể tạo giọng đọc cho mục nghe này trong chế độ xem trước chưa lưu.');
+      return;
+    }
+    setNotice('');
     setIsLoading(true);
     try {
       const res = await generateGeminiTtsAudio({
@@ -168,36 +204,14 @@ const FreeFormAudioBlockCard: React.FC<{
         blockId: block.id,
       });
       setGeminiUrl(res.url);
-      setNotice('');
     } catch (err: unknown) {
       setNotice(
         err instanceof Error
           ? err.message
-          : 'Không thể tạo giọng đọc AI. Bạn có thể mở Audio Script.'
+          : 'Không có tệp âm thanh gốc và không thể tạo giọng đọc cho mục nghe này.'
       );
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const handlePlayTts = () => {
-    if (!script) return;
-    const support = detectWebSpeechSupport();
-    if (!support.supported) {
-      void triggerGemini(support.reason || 'Thiết bị không hỗ trợ Web Speech API.');
-      return;
-    }
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(script);
-      utter.lang = 'en-GB';
-      utter.rate = 0.94;
-      utter.onerror = () => {
-        void triggerGemini('Giọng đọc trình duyệt gặp lỗi.');
-      };
-      window.speechSynthesis.speak(utter);
-    } catch {
-      void triggerGemini('Không thể phát giọng đọc trình duyệt.');
     }
   };
 
@@ -211,27 +225,16 @@ const FreeFormAudioBlockCard: React.FC<{
           </span>
         </div>
 
-        {!activeUrl && script && (
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              disabled={isLoading}
-              onClick={handlePlayTts}
-              className="portal-btn-primary inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-display font-bold whitespace-nowrap cursor-pointer disabled:opacity-50"
-            >
-              {isLoading && <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />}
-              Nghe Audio
-            </button>
-            <button
-              type="button"
-              disabled={isLoading}
-              onClick={() => void triggerGemini('Chuyển sang giọng đọc AI:')}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-indigo-200 bg-indigo-50 text-[#4338CA] text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50"
-            >
-              <Sparkles className="w-3 h-3" aria-hidden="true" />
-              Giọng AI
-            </button>
-          </div>
+        {!activeUrl && hasAudio && (
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() => void triggerServerTts()}
+            className="portal-btn-primary inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-display font-bold whitespace-nowrap cursor-pointer disabled:opacity-50"
+          >
+            {isLoading && <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />}
+            Nghe Audio
+          </button>
         )}
       </div>
 
@@ -245,25 +248,15 @@ const FreeFormAudioBlockCard: React.FC<{
         />
       )}
 
-      {notice && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs text-amber-900">
-          <span>{notice}</span>
-          {script && (
-            <button
-              type="button"
-              onClick={() => setShowScript((v) => !v)}
-              className="inline-flex items-center gap-1 font-display font-bold underline cursor-pointer shrink-0"
-            >
-              <FileText className="w-3 h-3" aria-hidden="true" />
-              {showScript ? 'Ẩn Audio Script' : 'Mở Audio Script'}
-            </button>
-          )}
+      {!activeUrl && !hasAudio && (
+        <div className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs text-amber-900">
+          Mục nghe này chưa có tệp âm thanh khả dụng.
         </div>
       )}
 
-      {showScript && script && (
-        <div className="rounded-md bg-white border border-slate-200 p-3 text-xs leading-relaxed text-slate-800 whitespace-pre-line">
-          {script}
+      {notice && (
+        <div className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs text-amber-900">
+          {notice}
         </div>
       )}
     </div>
@@ -370,6 +363,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
             {part.passageTitle}
           </h2>
         )}
+        <PartVisualGallery images={part.storyImages} partNumber={part.partNumber} />
         {part.passageBlocks && part.passageBlocks.length > 0 ? (
           <div className="space-y-5">
             {part.passageBlocks.map((block, bIdx) => (
@@ -473,6 +467,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
             {part.passageTitle}
           </h2>
         )}
+        <PartVisualGallery images={part.storyImages} partNumber={part.partNumber} />
         <div className="leading-[2.1] whitespace-pre-line">
           {segments.map((seg, idx) => {
             if (seg.type === 'text') {
@@ -584,6 +579,8 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
             </div>
           </div>
 
+          <PartVisualGallery images={part.storyImages} partNumber={part.partNumber} />
+
           <div className="leading-[2.35] whitespace-pre-line">
             {segments.map((seg, idx) => {
               if (seg.type === 'text') {
@@ -641,38 +638,20 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
         <div className="portal-subtle border rounded-lg p-4 whitespace-pre-line leading-[1.75]">
           {q.prompt}
         </div>
-        {part.type === 'writing_pictures' &&
-          (part.storyImages && part.storyImages.length > 0 ? (
-            <div
-              className={`grid gap-3 ${
-                part.storyImages.length === 1
-                  ? 'grid-cols-1'
-                  : part.storyImages.length === 2
-                    ? 'grid-cols-1 sm:grid-cols-2'
-                    : 'grid-cols-1 sm:grid-cols-3'
-              }`}
-            >
-              {part.storyImages.map((imgUrl, idx) => (
-                <figure
-                  key={idx}
-                  className="bg-white border border-slate-200 rounded-lg p-2 space-y-1.5 shadow-xs"
-                >
-                  <img
-                    src={imgUrl}
-                    alt={`Bức tranh minh họa số ${idx + 1}`}
-                    className="w-full h-auto rounded object-contain bg-white"
-                  />
-                  {part.storyImages!.length > 1 && (
-                    <figcaption className="text-center font-mono text-[11px] font-bold text-slate-600">
-                      Picture {idx + 1}
-                    </figcaption>
-                  )}
-                </figure>
-              ))}
-            </div>
-          ) : (
-            <StoryPicturesSvg />
-          ))}
+        {q.cardImageDataUrl && (
+          <div className="bg-white border border-slate-200 rounded-lg p-2 shadow-xs">
+            <img
+              src={q.cardImageDataUrl}
+              alt={`Hình minh họa câu ${q.number}`}
+              className="w-full max-h-[320px] h-auto rounded object-contain bg-white mx-auto"
+            />
+          </div>
+        )}
+        {part.storyImages && part.storyImages.length > 0 ? (
+          <PartVisualGallery images={part.storyImages} partNumber={part.partNumber} />
+        ) : (
+          part.type === 'writing_pictures' && <StoryPicturesSvg />
+        )}
       </div>
     );
 
@@ -743,7 +722,9 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
   if (part.type === 'listening_mcq') {
     return (
       <div className="flex-1 overflow-y-auto portal-surface px-6 sm:px-10 py-6">
-        <div className="max-w-3xl mx-auto divide-y divide-slate-300/50 pb-6">
+        <div className="max-w-3xl mx-auto space-y-5 pb-6">
+          <PartVisualGallery images={part.storyImages} partNumber={part.partNumber} />
+          <div className="divide-y divide-slate-300/50">
           {part.questions.map((q) => {
             const isFocused = activeQuestionNumber === q.number;
             return (
@@ -786,6 +767,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
               </div>
             );
           })}
+          </div>
         </div>
       </div>
     );
@@ -810,6 +792,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
               {part.formTitle}
             </h2>
           )}
+          <PartVisualGallery images={part.storyImages} partNumber={part.partNumber} />
           <div className="divide-y divide-slate-300/40">
             {rows.map((row, idx) => (
               <div

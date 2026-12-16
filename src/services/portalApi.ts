@@ -1,4 +1,4 @@
-import type { Exam, ScanResponsePayload, ScoreReport } from '../types/exam';
+import type { Exam, ScanResponsePayload, ScoreReport, WritingGradeInput } from '../types/exam';
 
 const ADMIN_TOKEN_STORAGE_KEY = 'portal_admin_token';
 
@@ -185,6 +185,38 @@ export async function submitExamAttempt(
   return data.report;
 }
 
+export async function saveWritingGradesToServer(
+  reportId: string,
+  grades: WritingGradeInput[]
+): Promise<{ report: ScoreReport; results: ScoreReport[] }> {
+  const res = await fetch(`/api/admin/results/${encodeURIComponent(reportId)}/writing`, {
+    method: 'PATCH',
+    headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ grades }),
+  });
+  if (res.status === 401) {
+    clearStoredAdminToken();
+  }
+  const data = await parseJsonSafe<{ report?: ScoreReport; results?: ScoreReport[] }>(res);
+  if (!res.ok || !data.report || !Array.isArray(data.results)) {
+    throw new Error(data.error || 'Không thể lưu điểm bài Writing.');
+  }
+  return { report: data.report, results: data.results };
+}
+
+export async function fetchCandidateReportByAttemptId(attemptId: string): Promise<ScoreReport> {
+  const trimmed = attemptId.trim();
+  if (!trimmed) {
+    throw new Error('Vui lòng nhập mã lượt làm bài (ví dụ: ATT-...).');
+  }
+  const res = await fetch(`/api/attempts/${encodeURIComponent(trimmed)}/report`);
+  const data = await parseJsonSafe<{ report?: ScoreReport }>(res);
+  if (!res.ok || !data.report) {
+    throw new Error(data.error || 'Không tìm thấy báo cáo cho mã lượt làm bài này.');
+  }
+  return data.report;
+}
+
 export async function scanPaperExamWithGemini(params: {
   base64Data: string;
   mimeType: string;
@@ -260,11 +292,10 @@ export async function generateGeminiTtsAudio(params: {
     mimeType?: string;
     cached?: boolean;
     modelUsed?: string;
-    fallbackToScript?: boolean;
   }>(res);
   if (!res.ok || !data.url) {
     throw new Error(
-      data.error || 'Không thể tạo giọng đọc AI từ Gemini. Bạn có thể mở Audio Script để làm bài.'
+      data.error || 'Không thể tạo tệp âm thanh cho phần nghe này. Vui lòng thử lại hoặc báo giám thị.'
     );
   }
   return {

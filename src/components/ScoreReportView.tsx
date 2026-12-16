@@ -132,6 +132,17 @@ export const ScoreReportView: React.FC<ScoreReportViewProps> = ({
                   <span className="font-sans font-bold text-[#14213D]">{report.guestName}</span>
                   <span aria-hidden="true">·</span>
                   <span>{report.id}</span>
+                  {report.attemptId && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span
+                        data-testid="report-attempt-id"
+                        className="font-semibold text-[#4338CA]"
+                      >
+                        Mã lượt: {report.attemptId}
+                      </span>
+                    </>
+                  )}
                   <span aria-hidden="true">·</span>
                   <span>{report.date}</span>
                   {report.isLate && (
@@ -143,6 +154,11 @@ export const ScoreReportView: React.FC<ScoreReportViewProps> = ({
                     </>
                   )}
                 </div>
+                {report.attemptId && counts.writing > 0 && (
+                  <p className="text-xs text-[#52627A]">
+                    Hãy lưu lại mã lượt <strong className="font-mono text-[#14213D]">{report.attemptId}</strong> để tra cứu điểm và nhận xét Writing sau khi giáo viên chấm.
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center gap-6 border-t md:border-t-0 md:border-l border-slate-200 pt-4 md:pt-0 md:pl-8 shrink-0">
@@ -216,11 +232,21 @@ export const ScoreReportView: React.FC<ScoreReportViewProps> = ({
                     <tr key={p.partNumber} className="hover:bg-slate-50/70">
                       <td className="py-3 px-5 font-semibold text-slate-900">{p.title}</td>
                       <td className="py-3 px-5 text-slate-600">
-                        {p.isWriting ? 'Bài viết (chờ giáo viên chấm)' : 'Chấm tự động phần trắc nghiệm'}
+                        {p.isWriting
+                          ? p.writingGraded
+                            ? 'Bài viết (giáo viên đã chấm)'
+                            : 'Bài viết (chờ giáo viên chấm)'
+                          : 'Chấm tự động phần trắc nghiệm'}
                       </td>
                       <td className="py-3 px-5 text-right font-mono tabular-nums font-bold">
                         {p.isWriting ? (
-                          <span className="font-sans text-amber-700">Chưa chấm, chờ giáo viên</span>
+                          p.writingGraded && typeof p.writingScore === 'number' ? (
+                            <span className="text-emerald-700">
+                              {p.writingScore} / {p.writingMaxScore ?? 15}
+                            </span>
+                          ) : (
+                            <span className="font-sans text-amber-700">Chưa chấm, chờ giáo viên</span>
+                          )
                         ) : (
                           <span className="text-slate-900">
                             {p.score} / {p.max}
@@ -372,6 +398,16 @@ export const ScoreReportView: React.FC<ScoreReportViewProps> = ({
                           </div>
                         )}
 
+                        {d.type === 'writing' && d.teacherFeedback && d.teacherFeedback.trim() && (
+                          <div
+                            data-testid={`writing-teacher-feedback-${d.number}`}
+                            className="mt-2 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 text-xs text-emerald-950 leading-relaxed"
+                          >
+                            <strong className="font-display">Nhận xét của giáo viên: </strong>
+                            <span className="whitespace-pre-wrap">{d.teacherFeedback}</span>
+                          </div>
+                        )}
+
                         {d.explanation && d.explanation.trim() && (
                           <div className="mt-2 bg-indigo-50/70 border border-indigo-200/80 rounded-lg px-3 py-2 text-xs text-indigo-950 flex items-start gap-2 leading-relaxed">
                             <BookOpen
@@ -389,10 +425,20 @@ export const ScoreReportView: React.FC<ScoreReportViewProps> = ({
 
                     <div className="shrink-0 flex items-center gap-1.5 text-xs font-semibold pt-0.5">
                       {d.type === 'writing' ? (
-                        <span className="inline-flex items-center gap-1.5 text-amber-700 font-mono tabular-nums">
-                          <FileText className="w-4 h-4" aria-hidden="true" />
-                          Chờ giáo viên ({d.wordCount ?? 0} từ)
-                        </span>
+                        typeof d.teacherScore === 'number' ? (
+                          <span
+                            data-testid={`writing-teacher-score-${d.number}`}
+                            className="inline-flex items-center gap-1.5 text-emerald-700 font-mono tabular-nums"
+                          >
+                            <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                            Điểm Writing: {d.teacherScore}/{d.teacherMaxScore ?? 15}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-amber-700 font-mono tabular-nums">
+                            <FileText className="w-4 h-4" aria-hidden="true" />
+                            Chờ giáo viên ({d.wordCount ?? 0} từ)
+                          </span>
+                        )
                       ) : d.isCorrect ? (
                         <span className="inline-flex items-center gap-1 text-emerald-700">
                           <CheckCircle2 className="w-4 h-4" aria-hidden="true" />

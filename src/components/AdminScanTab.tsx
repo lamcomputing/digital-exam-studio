@@ -433,6 +433,7 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
     try {
       await onPublishExam({
         ...draftExam,
+        status: 'draft',
         source: 'scanned',
         overallConfidence,
       });
@@ -442,7 +443,7 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
       setRawPdfDataUrl('');
       setCropTarget(null);
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Không thể xuất bản đề thi.');
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể lưu bản nháp đề thi.');
     } finally {
       setIsPublishing(false);
     }
@@ -543,16 +544,15 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
 
           <div className="space-y-1.5">
             <h2 className="font-display text-xl font-extrabold text-[#14213D]">
-              Scan đề thi giấy &amp; Tự động cắt ảnh minh họa (Part 1 / Part 7)
+              Scan đề thi giấy &amp; Tự động nhận diện ảnh minh họa
             </h2>
             <p className="text-sm text-slate-600 max-w-xl mx-auto leading-relaxed">
-              Tải lên ảnh chụp trang đề thi giấy (PNG, JPG, WEBP) hoặc PDF. Gemini Vision sẽ
-              tự động bóc tách câu hỏi, lọc chỉ dẫn thi giấy,{' '}
+              Tải lên ảnh chụp trang đề thi giấy (PNG, JPG, WEBP) hoặc PDF. Hệ thống sẽ quét từng
+              phần thi, lọc chỉ dẫn thi giấy và{' '}
               <strong className="text-[#14213D]">
-                tự động khoanh vùng và cắt trực tiếp ảnh gốc của các Notice (Part 1) hoặc 3 bức
-                tranh (Part 7)
+                tự động phát hiện xem phần nào có hình ảnh, biển báo, biểu đồ hay tranh minh họa
               </strong>{' '}
-              để chèn thẳng vào đề thi online.
+              để cắt và đưa vào đề thi online.
             </p>
           </div>
 
@@ -581,7 +581,7 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
                 className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-[#D5DDE7] text-[#14213D] font-display font-bold text-xs px-4 py-2.5 rounded-lg transition cursor-pointer whitespace-nowrap"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#4338CA]" aria-hidden="true" />
-                Quét &amp; Cắt thử Part 1 (Notices)
+                Quét thử mẫu đề biển báo
               </button>
               <button
                 type="button"
@@ -589,7 +589,7 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
                 className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-[#D5DDE7] text-[#14213D] font-display font-bold text-xs px-4 py-2.5 rounded-lg transition cursor-pointer whitespace-nowrap"
               >
                 <Crop className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
-                Quét &amp; Cắt thử Part 7 (3 Pictures)
+                Quét thử mẫu đề tranh minh họa
               </button>
             </div>
           </div>
@@ -616,8 +616,8 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
               {pdfTotalPages > pageImages.length ? ` / ${pdfTotalPages}` : ''} trang)
             </h2>
             <p className="text-xs text-slate-600">
-              Chọn 1 trang cụ thể để quét &amp; tự cắt ảnh Notice/Pictures với độ chính xác cao
-              nhất, hoặc quét toàn bộ PDF.
+              Chọn 1 trang cụ thể để quét và tự nhận diện hình ảnh với độ chính xác cao nhất, hoặc
+              quét toàn bộ PDF.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -722,8 +722,8 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
             {scanStatusNote || 'Đang phân tích đề & tự động cắt vùng ảnh minh họa...'}
           </h2>
           <p className="text-sm text-slate-600">
-            Gemini Vision đang bóc tách cấu trúc câu hỏi, nhận diện tọa độ các khung hình Notice / 3
-            Pictures và chuyển đổi chỉ dẫn giấy sang chuẩn Digital cho{' '}
+            Gemini Vision đang bóc tách cấu trúc câu hỏi, kiểm tra từng phần thi xem có hình ảnh
+            minh họa cần cắt hay không và chuyển đổi chỉ dẫn giấy sang chuẩn Digital cho{' '}
             <strong className="text-slate-900">{fileName}</strong>.
           </p>
         </div>
@@ -803,11 +803,18 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
           {onOpenInBuilder && draftExam && (
             <button
               type="button"
-              onClick={() => onOpenInBuilder({ ...draftExam, source: 'scanned', overallConfidence })}
+              onClick={() =>
+                onOpenInBuilder({
+                  ...draftExam,
+                  status: 'draft',
+                  source: 'scanned',
+                  overallConfidence,
+                })
+              }
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-[#4338CA] text-xs font-display font-bold transition cursor-pointer whitespace-nowrap"
             >
               <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-              Mở trình soạn thảo đầy đủ
+              Mở trình soạn để duyệt &amp; phát hành
             </button>
           )}
           <button
@@ -817,7 +824,7 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-display font-bold transition cursor-pointer whitespace-nowrap"
           >
             {isPublishing && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
-            Xuất bản vào kho đề
+            Lưu bản nháp vào kho đề
           </button>
         </div>
       </div>
@@ -1062,18 +1069,38 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
                       </div>
                     </div>
 
-                    <select
-                      aria-label={`Dạng bài cho Part ${part.partNumber}`}
-                      value={part.type}
-                      onChange={(e) => updatePart(pIdx, { type: e.target.value as PartType })}
-                      className="text-xs font-semibold border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700"
-                    >
-                      {Object.entries(PART_TYPE_LABELS).map(([k, label]) => (
-                        <option key={k} value={k}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isImageUpload &&
+                        part.type !== 'writing_pictures' &&
+                        (!part.storyImages || part.storyImages.length === 0) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCropTarget({
+                                kind: 'story_add',
+                                partIdx: pIdx,
+                                label: `Thêm ảnh minh họa cho Part ${part.partNumber}`,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-teal-300 bg-teal-50/70 hover:bg-teal-100 text-teal-900 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                          >
+                            <Crop className="w-3.5 h-3.5" aria-hidden="true" />
+                            + Cắt ảnh cho Part {part.partNumber}
+                          </button>
+                        )}
+                      <select
+                        aria-label={`Dạng bài cho Part ${part.partNumber}`}
+                        value={part.type}
+                        onChange={(e) => updatePart(pIdx, { type: e.target.value as PartType })}
+                        className="text-xs font-semibold border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700"
+                      >
+                        {Object.entries(PART_TYPE_LABELS).map(([k, label]) => (
+                          <option key={k} value={k}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
                   <div className="grid sm:grid-cols-2 gap-3">
@@ -1108,7 +1135,7 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
                     </div>
                   )}
 
-                  {/* Writing Part 7 Story Pictures Cropped Gallery */}
+                  {/* Part-Level Cropped Visuals Gallery (any Part with detected or manually cropped images) */}
                   {(part.type === 'writing_pictures' ||
                     (part.storyImages && part.storyImages.length > 0)) && (
                     <div className="bg-teal-50/60 border border-teal-200 rounded-xl p-4 space-y-3">
@@ -1116,8 +1143,8 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
                         <div className="flex items-center gap-1.5 text-xs font-display font-bold text-teal-900">
                           <ImageIcon className="w-4 h-4 text-teal-700" aria-hidden="true" />
                           <span>
-                            Ảnh minh họa Part 7 đã cắt trực tiếp từ đề giấy (
-                            {part.storyImages?.length || 0} khung)
+                            Ảnh minh họa Part {part.partNumber} đã cắt từ đề gốc (
+                            {part.storyImages?.length || 0} ảnh)
                           </span>
                         </div>
                         {isImageUpload && (
@@ -1147,7 +1174,7 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
                             >
                               <img
                                 src={imgUrl}
-                                alt={`Ảnh cắt Part 7 khung ${imgIdx + 1}`}
+                                alt={`Ảnh cắt Part ${part.partNumber} hình ${imgIdx + 1}`}
                                 className="w-full h-28 object-contain rounded bg-slate-50 border border-slate-100"
                               />
                               <div className="flex items-center justify-between gap-1 text-[11px]">
@@ -1174,7 +1201,7 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => removeStoryImage(pIdx, imgIdx)}
-                                    aria-label={`Xóa ảnh cắt khung ${imgIdx + 1}`}
+                                    aria-label={`Xóa ảnh cắt hình ${imgIdx + 1}`}
                                     className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1186,8 +1213,8 @@ export const AdminScanTab: React.FC<AdminScanTabProps> = ({
                         </div>
                       ) : (
                         <p className="text-xs text-teal-800">
-                          Chưa có ảnh cắt cho Part 7. Nhấn &ldquo;+ Cắt thêm ảnh từ đề gốc&rdquo; và
-                          kéo chuột trên ảnh bên trái để cắt trực tiếp 3 bức tranh.
+                          Chưa có ảnh cắt cho Part {part.partNumber}. Nhấn &ldquo;+ Cắt thêm ảnh từ
+                          đề gốc&rdquo; và kéo chuột trên trang đề bên trái nếu phần này có hình ảnh.
                         </p>
                       )}
                     </div>

@@ -24,6 +24,7 @@ export interface FreeFormBlock {
   caption?: string;
   audioUrl?: string;
   audioScript?: string;
+  hasAudio?: boolean;
   qId?: string;
 }
 
@@ -38,6 +39,8 @@ export interface QuestionOption {
  */
 export type NormalizedBox2D = [number, number, number, number];
 
+export type AnswerSource = 'printed' | 'ai_suggested' | 'admin_confirmed';
+
 export interface ExamQuestion {
   id: string;
   number: number;
@@ -51,6 +54,7 @@ export interface ExamQuestion {
   options?: QuestionOption[];
   correct?: string;
   correctList?: string[];
+  answerSource?: AnswerSource;
   minWords?: number;
   maxChars?: number;
   explanation?: string;
@@ -86,6 +90,7 @@ export interface ExamPart {
   passageHeaderMeta?: string;
   audioUrl?: string;
   audioScript?: string;
+  hasAudio?: boolean;
   formTitle?: string;
   formRows?: ListeningFormRow[];
   storyPictureBoxes?: NormalizedBox2D[];
@@ -115,6 +120,13 @@ export interface FlattenedQuestion extends ExamQuestion {
   partType: PartType;
 }
 
+export interface WritingGradeInput {
+  questionId: string;
+  score: number;
+  maxScore?: number;
+  feedback?: string;
+}
+
 export interface QuestionResultDetail {
   questionId: string;
   number: number;
@@ -127,6 +139,10 @@ export interface QuestionResultDetail {
   minWords?: number;
   writingStatus?: string;
   explanation?: string;
+  teacherScore?: number;
+  teacherMaxScore?: number;
+  teacherFeedback?: string;
+  gradedAt?: string;
 }
 
 export interface PartScoreBreakdown {
@@ -136,6 +152,9 @@ export interface PartScoreBreakdown {
   max: number;
   isWriting: boolean;
   writingPassed?: boolean;
+  writingGraded?: boolean;
+  writingScore?: number;
+  writingMaxScore?: number;
 }
 
 export interface ScoreReport {

@@ -1,11 +1,122 @@
 import type {
+  AnswerSource,
   Exam,
+  ExamPart,
+  ExamQuestion,
   FlattenedQuestion,
   PartScoreBreakdown,
   QuestionResultDetail,
   ScoreReport,
+  WritingGradeInput,
 } from '../types/exam';
 import { sanitizeAudioUrl } from './audioHelper.ts';
+
+const VALID_ANSWER_SOURCES = new Set<AnswerSource>([
+  'printed',
+  'ai_suggested',
+  'admin_confirmed',
+]);
+
+/**
+ * Returns true if a question is an essay/writing question without an objective answer key.
+ */
+export function isWritingQuestion(part: ExamPart, q: ExamQuestion): boolean {
+  return (
+    part.type === 'writing' ||
+    part.type === 'writing_pictures' ||
+    (part.type === 'free_form' && q.questionKind === 'essay')
+  );
+}
+
+/**
+ * Resolves a question's answerSource, applying legacy defaults when the field is absent:
+ * - builtin & manual (and legacy imported): admin_confirmed
+ * - scanned: ai_suggested
+ */
+export function resolveQuestionAnswerSource(
+  q: ExamQuestion,
+  examSource: Exam['source']
+): AnswerSource {
+  if (q.answerSource && VALID_ANSWER_SOURCES.has(q.answerSource)) {
+    return q.answerSource;
+  }
+  if (examSource === 'scanned') {
+    return 'ai_suggested';
+  }
+  return 'admin_confirmed';
+}
+
+/**
+ * Normalizes answerSource across all objective questions in an exam so legacy exams
+ * and newly submitted payloads carry explicit answer provenance.
+ */
+export function normalizeExamAnswerSources(exam: Exam): Exam {
+  const src = exam.source ?? 'manual';
+  return {
+    ...exam,
+    parts: exam.parts.map((part) => ({
+      ...part,
+      questions: part.questions.map((q) => {
+        if (isWritingQuestion(part, q)) {
+          return q;
+        }
+        return {
+          ...q,
+          answerSource: resolveQuestionAnswerSource(q, src),
+        };
+      }),
+    })),
+  };
+}
+
+export interface UnconfirmedAiQuestion {
+  partIdx: number;
+  partNumber: number;
+  qIdx: number;
+  questionId: string;
+  number: number;
+}
+
+/**
+ * Lists all objective questions whose answers are still AI-suggested and unconfirmed by an admin.
+ */
+export function findUnconfirmedAiQuestions(exam: Exam): UnconfirmedAiQuestion[] {
+  const src = exam.source ?? 'manual';
+  const unconfirmed: UnconfirmedAiQuestion[] = [];
+  exam.parts.forEach((part, partIdx) => {
+    part.questions.forEach((q, qIdx) => {
+      if (isWritingQuestion(part, q)) return;
+      if (resolveQuestionAnswerSource(q, src) === 'ai_suggested') {
+        unconfirmed.push({
+          partIdx,
+          partNumber: part.partNumber,
+          qIdx,
+          questionId: q.id,
+          number: q.number,
+        });
+      }
+    });
+  });
+  return unconfirmed;
+}
+
+/**
+ * Server- and client-shared guard: blocks publishing while any question remains ai_suggested.
+ */
+export function canPublishExam(
+  exam: Exam
+): { ok: true } | { ok: false; unconfirmedNumbers: number[]; error: string } {
+  const unconfirmed = findUnconfirmedAiQuestions(exam);
+  if (unconfirmed.length > 0) {
+    const nums = unconfirmed.map((u) => u.number);
+    return {
+      ok: false,
+      unconfirmedNumbers: nums,
+      error: `Không thể phát hành đề thi khi vẫn còn ${nums.length} câu hỏi có đáp án AI đề xuất chưa được admin xác nhận (Câu ${nums.join(', ')}).`,
+    };
+  }
+  return { ok: true };
+}
 
 /**
  * Counts words accurately for Writing tasks.
@@ -197,6 +308,126 @@ export function gradeExam(
   };
 }
 
+/**
+ * Validates and applies teacher-entered Writing scores and feedback to a ScoreReport.
+ * Recomputes per-part Writing totals while leaving objective scores untouched.
+ */
+export function applyTeacherWritingGrades(
+  report: ScoreReport,
+  grades: unknown,
+  nowIso: string = new Date().toISOString()
+): { ok: true; report: ScoreReport } | { ok: false; error: string } {
+  if (!Array.isArray(grades) || grades.length === 0) {
+    return { ok: false, error: 'Cần cung cấp ít nhất một điểm bài Writing để lưu.' };
+  }
+
+  const writingIds = new Set(
+    report.details.filter((d) => d.type === 'writing').map((d) => d.questionId)
+  );
+  if (writingIds.size === 0) {
+    return { ok: false, error: 'Báo cáo kết quả này không có bài Writing nào để chấm.' };
+  }
+
+  const validatedByQId = new Map<
+    string,
+    { score: number; maxScore: number; feedback: string }
+  >();
+
+  for (const rawItem of grades) {
+    if (!rawItem || typeof rawItem !== 'object') {
+      return { ok: false, error: 'Dữ liệu điểm Writing không hợp lệ.' };
+    }
+    const item = rawItem as Partial<WritingGradeInput>;
+    const qId = typeof item.questionId === 'string' ? item.questionId.trim() : '';
+    if (!qId || !writingIds.has(qId)) {
+      return {
+        ok: false,
+        error: `Câu hỏi "${qId || '(trống)'}" không phải là bài Writing trong báo cáo này.`,
+      };
+    }
+
+    const rawMax = item.maxScore === undefined ? 15 : Number(item.maxScore);
+    if (!Number.isFinite(rawMax) || rawMax < 1 || rawMax > 100) {
+      return {
+        ok: false,
+        error: 'Thang điểm tối đa của bài Writing phải nằm trong khoảng từ 1 đến 100.',
+      };
+    }
+    const maxScore = Math.round(rawMax * 10) / 10;
+
+    const rawScore = Number(item.score);
+    if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > maxScore) {
+      return {
+        ok: false,
+        error: `Điểm Writing phải là số hợp lệ từ 0 đến ${maxScore}.`,
+      };
+    }
+    const score = Math.round(rawScore * 10) / 10;
+
+    const feedback =
+      typeof item.feedback === 'string' ? item.feedback.trim().slice(0, 2000) : '';
+
+    validatedByQId.set(qId, { score, maxScore, feedback });
+  }
+
+  const updatedDetails: QuestionResultDetail[] = report.details.map((detail) => {
+    if (detail.type !== 'writing') return detail;
+    const entry = validatedByQId.get(detail.questionId);
+    if (!entry) return detail;
+    return {
+      ...detail,
+      teacherScore: entry.score,
+      teacherMaxScore: entry.maxScore,
+      teacherFeedback: entry.feedback,
+      gradedAt: nowIso,
+      writingStatus: `Đã chấm (${entry.score}/${entry.maxScore})`,
+    };
+  });
+
+  const updatedBreakdown: PartScoreBreakdown[] = report.partBreakdown.map((part) => {
+    if (!part.isWriting) return part;
+    const partWritingDetails = updatedDetails.filter(
+      (d) => d.type === 'writing' && d.partTitle === part.title
+    );
+    if (partWritingDetails.length === 0) return part;
+
+    const allGraded = partWritingDetails.every(
+      (d) => typeof d.teacherScore === 'number' && Number.isFinite(d.teacherScore)
+    );
+    if (!allGraded) {
+      return {
+        ...part,
+        writingGraded: false,
+      };
+    }
+
+    const totalScore =
+      Math.round(
+        partWritingDetails.reduce((acc, d) => acc + (d.teacherScore ?? 0), 0) * 10
+      ) / 10;
+    const totalMax =
+      Math.round(
+        partWritingDetails.reduce((acc, d) => acc + (d.teacherMaxScore ?? 15), 0) * 10
+      ) / 10;
+
+    return {
+      ...part,
+      writingGraded: true,
+      writingScore: totalScore,
+      writingMaxScore: totalMax,
+    };
+  });
+
+  return {
+    ok: true,
+    report: {
+      ...report,
+      details: updatedDetails,
+      partBreakdown: updatedBreakdown,
+    },
+  };
+}
+
 const PAPER_INSTRUCTION_PATTERNS: RegExp[] = [
   /for questions? \d+\s*[–-]\s*\d+,?\s*mark (?:the correct letter|your answers?)[^.]*on (?:the |your )?(?:separate )?answer sheet\.?/gi,
   /write your (?:answers?|email|story|letter|note) on (?:the |your )?(?:separate )?answer sheet\.?/gi,
@@ -318,6 +549,9 @@ export function validateImportedExams(
       return { ok: false, error: `Đề thi "${item.title}" phải có ít nhất 1 Part.` };
     }
 
+    const preservedSource: NonNullable<Exam['source']> =
+      item.source === 'scanned' ? 'scanned' : 'imported';
+
     const sanitizedParts = item.parts.map((p, pIdx) => ({
       ...p,
       partNumber: typeof p.partNumber === 'number' ? p.partNumber : pIdx + 1,
@@ -334,7 +568,10 @@ export function validateImportedExams(
       questions: Array.isArray(p.questions) ? p.questions : [],
     }));
 
-    validExams.push({
+    const normalizedStatus: 'draft' | 'published' =
+      item.status === 'published' ? 'published' : 'draft';
+
+    const normalizedExam = normalizeExamAnswerSources({
       id: item.id && typeof item.id === 'string' ? item.id : `demo-import-${Date.now()}-${i}`,
       title: item.title.trim(),
       skill: item.skill,
@@ -345,12 +582,14 @@ export function validateImportedExams(
             ? 35
             : 60,
       audioUrl: sanitizeAudioUrl(item.audioUrl),
-      status: item.status === 'draft' ? 'draft' : 'published',
+      status: normalizedStatus,
       showAnswersAfterSubmit: Boolean(item.showAnswersAfterSubmit),
-      source: 'imported',
+      source: preservedSource,
       createdAt: item.createdAt || new Date().toISOString().slice(0, 16).replace('T', ' '),
       parts: sanitizedParts,
     });
+
+    validExams.push(normalizedExam);
   }
 
   return { ok: true, exams: validExams };

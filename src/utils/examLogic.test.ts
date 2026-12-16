@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applyTeacherWritingGrades,
+  canPublishExam,
   countWords,
   formatMinuteCountdown,
   calculateScoreScale,
   gradeExam,
+  normalizeExamAnswerSources,
+  resolveQuestionAnswerSource,
   sanitizePaperInstruction,
   resultsToCsv,
   validateImportedExams,
@@ -15,6 +19,7 @@ import { DEFAULT_EXAMS } from '../../server/data/defaultExams';
 import {
   ADMIN_TOKEN_TTL_MS,
   createLoginRateLimiter,
+  evictFinishedOrExpiredAttempts,
   extractBearerToken,
   filterPublicExams,
   isSubmissionLate,
@@ -645,6 +650,240 @@ test('sanitizeReportForCandidate hides expected answers and explanations when sh
   assert.ok(visible.details[0].expected);
   assert.equal(visible.details[0].explanation, 'Hidden explanation');
 });
+
+test('validateImportedExams defaults omitted status and scanned exams to draft', () => {
+  const scannedWithoutStatus = {
+    id: 'scanned-no-status',
+    title: 'Scanned Test Without Status',
+    skill: 'reading_writing',
+    source: 'scanned',
+    parts: [
+      {
+        partNumber: 1,
+        rubricCode: 'demoRwPart1',
+        title: 'Part 1',
+        instruction: 'Choose the correct answer.',
+        type: 'mcq_card_split',
+        questions: [
+          {
+            id: 'sq1',
+            number: 1,
+            prompt: 'Q1',
+            options: [
+              { key: 'A', text: 'One' },
+              { key: 'B', text: 'Two' },
+            ],
+            correct: 'A',
+          },
+        ],
+      },
+    ],
+  };
+
+  const importedWithoutStatus = {
+    ...scannedWithoutStatus,
+    id: 'imported-no-status',
+    source: undefined,
+  };
+
+  const res = validateImportedExams([scannedWithoutStatus, importedWithoutStatus]);
+  assert.equal(res.ok, true);
+  if (res.ok) {
+    assert.equal(res.exams[0].status, 'draft');
+    assert.equal(res.exams[0].source, 'scanned');
+    // Legacy scanned question without answerSource defaults to ai_suggested
+    assert.equal(res.exams[0].parts[0].questions[0].answerSource, 'ai_suggested');
+
+    assert.equal(res.exams[1].status, 'draft');
+    assert.equal(res.exams[1].source, 'imported');
+    assert.equal(res.exams[1].parts[0].questions[0].answerSource, 'admin_confirmed');
+  }
+});
+
+test('canPublishExam rejects publishing while any question has answerSource ai_suggested and allows once confirmed or printed', () => {
+  const exam = cloneExamForManualEdit(DEFAULT_EXAMS[0]);
+  exam.source = 'scanned';
+  exam.parts.forEach((p) => {
+    p.questions.forEach((q) => {
+      q.answerSource = 'printed';
+    });
+  });
+  exam.parts[0].questions[0].answerSource = 'ai_suggested';
+  exam.parts[0].questions[1].answerSource = undefined; // scanned legacy -> ai_suggested
+
+  const blocked = canPublishExam(exam);
+  assert.equal(blocked.ok, false);
+  if (!blocked.ok) {
+    assert.deepEqual(blocked.unconfirmedNumbers, [
+      exam.parts[0].questions[0].number,
+      exam.parts[0].questions[1].number,
+    ]);
+  }
+
+  // Confirm both AI-suggested questions -> now publishable
+  exam.parts[0].questions[0].answerSource = 'admin_confirmed';
+  exam.parts[0].questions[1].answerSource = 'admin_confirmed';
+  const allowed = canPublishExam(exam);
+  assert.equal(allowed.ok, true);
+
+  // Legacy builtin & manual exams resolve missing answerSource to admin_confirmed
+  const normalizedBuiltin = normalizeExamAnswerSources(DEFAULT_EXAMS[0]);
+  assert.equal(
+    resolveQuestionAnswerSource(normalizedBuiltin.parts[0].questions[0], 'builtin'),
+    'admin_confirmed'
+  );
+  assert.equal(canPublishExam(normalizedBuiltin).ok, true);
+
+  // Public exam sanitization strips answerSource
+  const pub = sanitizeExamForPublic(exam);
+  assert.equal('answerSource' in pub.parts[0].questions[0], false);
+});
+
+test('sanitizeExamForPublic strips audioScript from parts and blocks and sets hasAudio flag accurately', () => {
+  const listeningExam = cloneExamForManualEdit(DEFAULT_EXAMS[1]);
+  // Add a free-form part with two audio blocks: one with script only, one without audio at all
+  const ffPart = createFreeFormPart(listeningExam.parts.length + 1, 90, 'single');
+  ffPart.blocks = [
+    {
+      id: 'blk-audio-script',
+      type: 'audio',
+      title: 'Hidden Script Block',
+      audioScript: 'SECRET TRANSCRIPT LINE THAT MUST NOT LEAK',
+    },
+    {
+      id: 'blk-audio-empty',
+      type: 'audio',
+      title: 'Empty Audio Block',
+    },
+  ];
+  listeningExam.parts.push(ffPart);
+
+  const sanitized = sanitizeExamForPublic(listeningExam);
+  const serialized = JSON.stringify(sanitized);
+
+  assert.equal(serialized.includes('"audioScript"'), false);
+  assert.equal(serialized.includes('SECRET TRANSCRIPT LINE'), false);
+  // Original listening Part 1 had audioScript -> hasAudio must be true
+  assert.equal(sanitized.parts[0].hasAudio, true);
+  assert.equal('audioScript' in sanitized.parts[0], false);
+
+  const pubFfPart = sanitized.parts[sanitized.parts.length - 1];
+  assert.equal(pubFfPart.hasAudio, false);
+  assert.equal(pubFfPart.blocks?.[0].hasAudio, true);
+  assert.equal('audioScript' in (pubFfPart.blocks?.[0] || {}), false);
+  assert.equal(pubFfPart.blocks?.[1].hasAudio, false);
+});
+
+test('46. applyTeacherWritingGrades validates bounds, persists teacher feedback, and survives candidate sanitization', () => {
+  const rwExam = DEFAULT_EXAMS[0];
+  const writingDetails = getAllQuestions(rwExam).filter(
+    (q) => q.partType === 'writing' || q.partType === 'writing_pictures'
+  );
+  assert.ok(writingDetails.length >= 2);
+
+  const answers: Record<string, string> = {};
+  writingDetails.forEach((w) => {
+    answers[w.id] =
+      'Hello Alex, thank you for your email. I would love to go cycling with you this Saturday morning near the park because the weather is sunny.';
+  });
+
+  const baseReport = gradeExam(rwExam, answers, 'Student Writing');
+  baseReport.attemptId = 'ATT-TESTWRITING1';
+
+  // Reject out-of-range score
+  const invalidScore = applyTeacherWritingGrades(baseReport, [
+    { questionId: writingDetails[0].id, score: 20, maxScore: 15, feedback: 'Too high' },
+  ]);
+  assert.equal(invalidScore.ok, false);
+
+  // Reject non-writing questionId
+  const nonWriting = applyTeacherWritingGrades(baseReport, [
+    { questionId: baseReport.details[0].questionId, score: 10, maxScore: 15 },
+  ]);
+  assert.equal(nonWriting.ok, false);
+
+  // Valid grading of all writing questions
+  const applied = applyTeacherWritingGrades(
+    baseReport,
+    [
+      {
+        questionId: writingDetails[0].id,
+        score: 13.5,
+        maxScore: 15,
+        feedback: 'Bố cục rõ ràng, trả lời đủ 3 ý chính.',
+      },
+      {
+        questionId: writingDetails[1].id,
+        score: 12,
+        maxScore: 15,
+        feedback: 'Mạch truyện tốt, lưu ý chia thì quá khứ nhất quán.',
+      },
+    ],
+    '2026-06-01T10:00:00.000Z'
+  );
+  assert.equal(applied.ok, true);
+  if (!applied.ok) return;
+
+  const q1 = applied.report.details.find((d) => d.questionId === writingDetails[0].id);
+  const q2 = applied.report.details.find((d) => d.questionId === writingDetails[1].id);
+  assert.equal(q1?.teacherScore, 13.5);
+  assert.equal(q1?.teacherMaxScore, 15);
+  assert.equal(q1?.teacherFeedback, 'Bố cục rõ ràng, trả lời đủ 3 ý chính.');
+  assert.equal(q2?.teacherScore, 12);
+
+  const writingParts = applied.report.partBreakdown.filter((p) => p.isWriting);
+  assert.ok(writingParts.length >= 2);
+  assert.equal(writingParts[0].writingGraded, true);
+  assert.equal(writingParts[0].writingScore, 13.5);
+  assert.equal(writingParts[0].writingMaxScore, 15);
+  assert.equal(writingParts[1].writingGraded, true);
+  assert.equal(writingParts[1].writingScore, 12);
+
+  // Sanitized candidate report hides objective expected answers when showAnswersAfterSubmit is false,
+  // while keeping teacher Writing scores and feedback visible.
+  const sanitized = sanitizeReportForCandidate(applied.report, false);
+  const firstObjective = sanitized.details.find((d) => d.type === 'objective');
+  assert.equal(firstObjective?.expected, undefined);
+  const sanitizedWriting = sanitized.details.find((d) => d.questionId === writingDetails[0].id);
+  assert.equal(sanitizedWriting?.teacherScore, 13.5);
+  assert.equal(sanitizedWriting?.teacherFeedback, 'Bố cục rõ ràng, trả lời đủ 3 ý chính.');
+});
+
+test('47. evictFinishedOrExpiredAttempts trims only submitted or expired attempts and never drops active ones', () => {
+  const now = 1_700_000_000_000;
+  const minMs = 60_000;
+
+  // Ordered newest-first
+  const attempts = [
+    { id: 'ATT-NEW-SUBMITTED', startedAtMs: now - 5 * minMs, durationMinutes: 60, submittedAtMs: now - 2 * minMs },
+    { id: 'ATT-ACTIVE-1', startedAtMs: now - 10 * minMs, durationMinutes: 60 },
+    { id: 'ATT-OLD-SUBMITTED', startedAtMs: now - 20 * minMs, durationMinutes: 60, submittedAtMs: now - 15 * minMs },
+    { id: 'ATT-EXPIRED', startedAtMs: now - 90 * minMs, durationMinutes: 60 }, // past 60m + 2m grace
+    { id: 'ATT-ACTIVE-2', startedAtMs: now - 30 * minMs, durationMinutes: 60 },
+  ];
+
+  // With maxCount = 3: 2 active must be preserved + 1 newest evictable (ATT-NEW-SUBMITTED)
+  const trimmed = evictFinishedOrExpiredAttempts(attempts, 3, now);
+  assert.deepEqual(
+    trimmed.map((a) => a.id),
+    ['ATT-NEW-SUBMITTED', 'ATT-ACTIVE-1', 'ATT-ACTIVE-2']
+  );
+
+  // Even when active count exceeds maxCount (maxCount = 1), ALL active attempts are preserved
+  const overActive = evictFinishedOrExpiredAttempts(attempts, 1, now);
+  assert.deepEqual(
+    overActive.map((a) => a.id),
+    ['ATT-ACTIVE-1', 'ATT-ACTIVE-2']
+  );
+
+  // When under maxCount, array is returned untouched
+  const untouched = evictFinishedOrExpiredAttempts(attempts, 10, now);
+  assert.equal(untouched.length, 5);
+});
+
+
+
+
 
 
 

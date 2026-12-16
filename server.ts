@@ -9,6 +9,7 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { DEFAULT_EXAMS } from './server/data/defaultExams.ts';
 import {
   createLoginRateLimiter,
+  evictFinishedOrExpiredAttempts,
   extractBearerToken,
   filterPublicExams,
   isSubmissionLate,
@@ -23,7 +24,15 @@ import {
   saveAudioBufferAtomic,
   validateAudioUpload,
 } from './server/audio.ts';
-import { gradeExam, sanitizePaperInstruction, validateImportedExams } from './src/utils/examLogic.ts';
+import {
+  applyTeacherWritingGrades,
+  canPublishExam,
+  gradeExam,
+  isWritingQuestion,
+  normalizeExamAnswerSources,
+  sanitizePaperInstruction,
+  validateImportedExams,
+} from './src/utils/examLogic.ts';
 import { extractPageNumber, normalizeBox2D } from './src/utils/imageCrop.ts';
 import { parseGeminiJson } from './src/utils/jsonRepair.ts';
 import {
@@ -82,7 +91,7 @@ function readStore(): StoreData {
     }
     if (!fs.existsSync(STORE_FILE)) {
       const initial: StoreData = {
-        exams: DEFAULT_EXAMS,
+        exams: DEFAULT_EXAMS.map((ex) => normalizeExamAnswerSources(ex)),
         results: [],
         attempts: [],
       };
@@ -91,13 +100,18 @@ function readStore(): StoreData {
     }
     const raw = fs.readFileSync(STORE_FILE, 'utf-8');
     const parsed = JSON.parse(raw) as Partial<StoreData>;
-    const exams =
+    const rawExams =
       Array.isArray(parsed.exams) && parsed.exams.length > 0 ? parsed.exams : DEFAULT_EXAMS;
+    const exams = rawExams.map((ex) => normalizeExamAnswerSources(ex));
     const results = Array.isArray(parsed.results) ? parsed.results : [];
     const attempts = Array.isArray(parsed.attempts) ? parsed.attempts : [];
     return { exams, results, attempts };
   } catch {
-    return { exams: DEFAULT_EXAMS, results: [], attempts: [] };
+    return {
+      exams: DEFAULT_EXAMS.map((ex) => normalizeExamAnswerSources(ex)),
+      results: [],
+      attempts: [],
+    };
   }
 }
 
@@ -196,7 +210,7 @@ const SCAN_RESPONSE_SCHEMA = {
           storyPictureBoxes: {
             type: Type.ARRAY,
             description:
-              'For Writing Part 7 (writing_pictures): list of 1 to 3 bounding boxes (integers 0..1000) tightly surrounding each story illustration panel ordered left-to-right, including 1-indexed pageNumber.',
+              'Optional list of tight bounding boxes (integers 0..1000, 1-indexed pageNumber) surrounding any shared illustrations, photos, diagrams, maps, charts, or story panels belonging to THIS part (any Part number: Part 2 reading photos, Listening diagrams, Writing pictures, etc.). Leave empty [] if this part is text-only.',
             items: {
               type: Type.OBJECT,
               properties: {
@@ -222,16 +236,16 @@ const SCAN_RESPONSE_SCHEMA = {
                 },
                 cardTitle: {
                   type: Type.STRING,
-                  description: 'Notice/message/sign heading for Part 1 (or "" if not applicable).',
+                  description: 'Notice/message/sign heading if the question has a boxed card (or "" if not applicable).',
                 },
                 cardBody: {
                   type: Type.STRING,
-                  description: 'Full notice/message text for Part 1 (or "" if not applicable).',
+                  description: 'Full notice/message text if the question has a boxed card (or "" if not applicable).',
                 },
                 visualBox: {
                   type: Type.OBJECT,
                   description:
-                    'Tight bounding box (integers 0..1000 relative to the page) around the printed notice, sign, text message box, email card, or picture for this question (exclude A/B/C options and outside question number), with 1-indexed pageNumber.',
+                    'Optional tight bounding box (integers 0..1000, 1-indexed pageNumber) around an individual question visual stimulus (notice, sign, message box, email card, illustration, photo, or diagram) in ANY Part. Omit if this question is text-only with no visual graphic.',
                   properties: {
                     ymin: { type: Type.INTEGER },
                     xmin: { type: Type.INTEGER },
@@ -257,11 +271,13 @@ const SCAN_RESPONSE_SCHEMA = {
                 correct: {
                   type: Type.STRING,
                   description:
-                    'Correct option key ("A", "B", or "C") for MCQ tasks (infer accurately if not printed), or "" for writing/open-cloze tasks.',
+                    'ONLY fill the correct option key ("A", "B", or "C") when the answer is EXPLICITLY PRINTED or marked on the exam page (e.g., printed answer key). Otherwise MUST be empty string "". DO NOT guess or infer answers.',
                 },
                 correctList: {
                   type: Type.ARRAY,
                   items: { type: Type.STRING },
+                  description:
+                    'ONLY fill accepted short answers when EXPLICITLY PRINTED on the exam page. Otherwise leave empty []. DO NOT guess or infer answers.',
                 },
                 minWords: { type: Type.INTEGER },
                 confidence: { type: Type.NUMBER },
@@ -292,18 +308,19 @@ CRITICAL CONVERSION RULES:
    - Listening Part 1 / 3 / 4 -> type: "listening_mcq", rubricCode: "demoLPart1"
    - Listening Part 2 (gap-fill form) -> type: "listening_form", rubricCode: "demoLPart2"
 
-2. VISUAL BOUNDING BOX DETECTION (0..1000 NORMALIZED { ymin, xmin, ymax, xmax }):
-   - This app AUTOMATICALLY CROPS original visual boxes directly from the scanned paper image so candidates see the real notice/sign/illustration rather than re-typed text!
-   - For Reading Part 1 ("mcq_card_split"): ALWAYS provide a tight, accurate "visualBox": { ymin, xmin, ymax, xmax } around EACH and EVERY question's printed notice, sign, email box, phone screen, or text message card (include its box border, EXCLUDE the A/B/C answer choices and question number outside the box).
-   - For Writing Part 7 ("writing_pictures"): ALWAYS provide "storyPictureBoxes": an array of 3 tight { ymin, xmin, ymax, xmax } objects ordered left-to-right for each of the 3 story illustration panels (or 1 wide box covering all 3 pictures if they share a single border).
-   - For any other illustrated question (e.g. Listening visual or notice in Writing Part 6), provide "visualBox" around the graphic/notice box.
+2. AUTONOMOUS VISUAL DETECTION ACROSS ALL PARTS (0..1000 NORMALIZED { ymin, xmin, ymax, xmax }):
+   - Images, illustrations, photos, diagrams, maps, or boxed notices can appear in ANY Part (Part 1, Part 2, Part 3, Listening, Writing, etc.) — NEVER assume visuals only exist in Part 1 or Part 7.
+   - Inspect EVERY part and EVERY question on the uploaded pages and DECIDE whether a genuine visual stimulus is present:
+     a) Question-level visual ("visualBox"): If a specific question has a printed notice, sign, phone/email card, illustration, photo, or visual option graphic (in ANY Part), output a tight "visualBox": { ymin, xmin, ymax, xmax, pageNumber } around ONLY that visual (include its box border, EXCLUDE printed A/B/C text choices and external question numbers).
+     b) Part-level visuals ("storyPictureBoxes"): If a Part has shared images accompanying the passage/task (e.g. photos in Part 2/3 reading, a diagram/map in Listening or Cloze, or sequential picture panels in Writing), output tight bounding boxes in "storyPictureBoxes" ordered left-to-right / top-to-bottom.
+     c) Text-only parts/questions: If a Part or question is pure text with NO actual photo, drawing, diagram, or boxed notice/sign, leave "storyPictureBoxes": [] and OMIT "visualBox" — do NOT crop plain text paragraphs!
    - Coordinates MUST be integers in [0, 1000] where ymin=0 is top edge, ymax=1000 is bottom edge, xmin=0 is left edge, xmax=1000 is right edge.
 
 3. STRICT COMPLETENESS REQUIREMENT:
    - Extract EVERY SINGLE numbered question visible on the page without stopping early! If the page shows Questions 1, 2, and 3, you MUST return all 3 complete question objects.
-   - For EVERY multiple-choice question (Part 1, 2, 3, 4, Listening MCQ), you MUST include ALL printed options (typically A, B, C) with complete exact choice text AND infer the correct key ("A", "B", or "C") in "correct".
-   - For EVERY Part 1 question, populate "cardTitle", "cardBody", "visualBox", "options", and "correct".
-   - For Writing Part 6/7, include the writing question object (e.g. Question 32) with "prompt" and "minWords".
+   - For EVERY multiple-choice question (Part 1, 2, 3, 4, Listening MCQ), you MUST include ALL printed options (typically A, B, C) with complete exact choice text. ONLY populate "correct" or "correctList" if the answer key is EXPLICITLY PRINTED on the page; otherwise leave "correct" as "" and "correctList" as [] — DO NOT infer or guess answers during scanning.
+   - For EVERY boxed notice/card question ("mcq_card_split"), populate "cardTitle", "cardBody", "visualBox" (if boxed/illustrated), and "options" (only set "correct" if printed on the page).
+   - For Writing tasks, include the writing question object (e.g. Question 32) with "prompt" and "minWords".
 
 4. AUTOMATIC PAPER-TO-DIGITAL INSTRUCTION SANITIZATION:
    - Record the original printed rubric in "originalPaperInstruction".
@@ -377,6 +394,18 @@ const scanRateLimiter = createLoginRateLimiter({
 const ttsRateLimiter = createLoginRateLimiter({
   maxAttempts: 40,
   windowMs: 15 * 60 * 1000, // 40 TTS generations / 15 min per IP
+});
+const attemptStartRateLimiter = createLoginRateLimiter({
+  maxAttempts: 20,
+  windowMs: 15 * 60 * 1000, // 20 exam starts / 15 min per IP
+});
+const attemptSubmitRateLimiter = createLoginRateLimiter({
+  maxAttempts: 30,
+  windowMs: 15 * 60 * 1000, // 30 exam submissions / 15 min per IP
+});
+const attemptReportRateLimiter = createLoginRateLimiter({
+  maxAttempts: 60,
+  windowMs: 15 * 60 * 1000, // 60 report lookups / 15 min per IP
 });
 
 const GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
@@ -549,23 +578,46 @@ async function createApp() {
 
     const rawItems = Array.isArray(req.body) ? req.body : [req.body];
     const allowedSources = new Set(['builtin', 'scanned', 'imported', 'manual']);
-    const incoming = validation.exams.map((ex, idx) => {
-      const rawSrc = rawItems[idx]?.source;
+    const incoming: Exam[] = [];
+
+    for (let idx = 0; idx < validation.exams.length; idx++) {
+      const ex = validation.exams[idx];
+      const rawItem = rawItems[idx];
+      const rawSrc = rawItem?.source;
       const preservedSource =
         typeof rawSrc === 'string' && allowedSources.has(rawSrc)
           ? (rawSrc as Exam['source'])
           : ex.source;
-      return {
+
+      // Exams without an explicit "published" status ALWAYS default to "draft".
+      const requestedStatus: 'draft' | 'published' =
+        rawItem?.status === 'published' ? 'published' : 'draft';
+
+      const normalizedExam = normalizeExamAnswerSources({
         ...ex,
-        status: rawItems[idx]?.status === 'draft' ? ('draft' as const) : ('published' as const),
-        showAnswersAfterSubmit: Boolean(rawItems[idx]?.showAnswersAfterSubmit),
+        status: requestedStatus,
+        showAnswersAfterSubmit: Boolean(rawItem?.showAnswersAfterSubmit),
         source: preservedSource,
         overallConfidence:
-          typeof rawItems[idx]?.overallConfidence === 'number'
-            ? rawItems[idx].overallConfidence
+          typeof rawItem?.overallConfidence === 'number'
+            ? rawItem.overallConfidence
             : ex.overallConfidence,
-      };
-    });
+      });
+
+      // Server-side publish guard: reject (400) publishing while any ai_suggested question remains unconfirmed.
+      if (normalizedExam.status === 'published') {
+        const publishCheck = canPublishExam(normalizedExam);
+        if (!publishCheck.ok) {
+          res.status(400).json({
+            error: publishCheck.error,
+            unconfirmedQuestions: publishCheck.unconfirmedNumbers,
+          });
+          return;
+        }
+      }
+
+      incoming.push(normalizedExam);
+    }
 
     const updatedExams = await mutateStore((store) => {
       const existingIds = new Set(incoming.map((e) => e.id));
@@ -606,8 +658,90 @@ async function createApp() {
     res.json({ results: store.results });
   });
 
+  // Admin Writing grading: saves teacher scores and feedback into an existing ScoreReport
+  app.patch('/api/admin/results/:id/writing', requireAdmin, async (req, res) => {
+    const reportId = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+    if (!reportId) {
+      res.status(400).json({ error: 'Thiếu mã báo cáo kết quả.' });
+      return;
+    }
+
+    const outcome = await mutateStore<
+      | { ok: true; report: ScoreReport; results: ScoreReport[] }
+      | { ok: false; status: number; error: string }
+    >((store) => {
+      const idx = store.results.findIndex((r) => r.id === reportId);
+      if (idx === -1) {
+        return { ok: false, status: 404, error: 'Không tìm thấy báo cáo kết quả thi.' };
+      }
+      const applied = applyTeacherWritingGrades(store.results[idx], req.body?.grades);
+      if (!applied.ok) {
+        return { ok: false, status: 400, error: applied.error };
+      }
+      store.results[idx] = applied.report;
+      return { ok: true, report: applied.report, results: store.results };
+    });
+
+    if (!outcome.ok) {
+      res.status(outcome.status).json({ error: outcome.error });
+      return;
+    }
+
+    res.json({ report: outcome.report, results: outcome.results });
+  });
+
+  // Public candidate report lookup by attemptId (always sanitized via sanitizeReportForCandidate)
+  app.get('/api/attempts/:attemptId/report', (req, res) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const reportRate = attemptReportRateLimiter.check(clientIp);
+    if (!reportRate.allowed) {
+      res.setHeader('Retry-After', String(reportRate.retryAfterSec));
+      res.status(429).json({
+        error: 'Bạn tra cứu kết quả quá nhanh. Vui lòng thử lại sau ít phút.',
+      });
+      return;
+    }
+    attemptReportRateLimiter.recordFailure(clientIp);
+
+    const attemptId = typeof req.params.attemptId === 'string' ? req.params.attemptId.trim() : '';
+    if (!attemptId) {
+      res.status(400).json({ error: 'Thiếu mã lượt làm bài (attemptId).' });
+      return;
+    }
+
+    const store = readStore();
+    const attempt = store.attempts.find((a) => a.id === attemptId);
+    const report = attempt?.reportId
+      ? store.results.find((r) => r.id === attempt.reportId)
+      : store.results.find((r) => r.attemptId === attemptId);
+
+    if (!report) {
+      res.status(404).json({
+        error:
+          'Không tìm thấy báo cáo cho mã lượt làm bài này. Vui lòng kiểm tra lại mã (ví dụ: ATT-...) hoặc đảm bảo bạn đã nộp bài.',
+      });
+      return;
+    }
+
+    const exam = store.exams.find((e) => e.id === report.examId);
+    res.json({
+      report: sanitizeReportForCandidate(report, Boolean(exam?.showAnswersAfterSubmit)),
+    });
+  });
+
   // Server-Authoritative Exam Attempt Start & Grading
   app.post('/api/attempts/start', async (req, res) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const startRate = attemptStartRateLimiter.check(clientIp);
+    if (!startRate.allowed) {
+      res.setHeader('Retry-After', String(startRate.retryAfterSec));
+      res.status(429).json({
+        error: 'Quá nhiều yêu cầu bắt đầu làm bài từ địa chỉ mạng này. Vui lòng thử lại sau ít phút.',
+      });
+      return;
+    }
+    attemptStartRateLimiter.recordFailure(clientIp);
+
     const examId = typeof req.body?.examId === 'string' ? req.body.examId.trim() : '';
     const rawGuestName = typeof req.body?.guestName === 'string' ? req.body.guestName.trim() : '';
     if (!examId) {
@@ -633,7 +767,11 @@ async function createApp() {
         startedAtMs,
         durationMinutes: exam.durationMinutes,
       };
-      store.attempts = [attempt, ...store.attempts.slice(0, 4999)];
+      store.attempts = evictFinishedOrExpiredAttempts(
+        [attempt, ...store.attempts],
+        5000,
+        startedAtMs
+      );
       return { ok: true, attempt };
     });
 
@@ -651,6 +789,17 @@ async function createApp() {
   });
 
   app.post('/api/attempts/submit', async (req, res) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const submitRate = attemptSubmitRateLimiter.check(clientIp);
+    if (!submitRate.allowed) {
+      res.setHeader('Retry-After', String(submitRate.retryAfterSec));
+      res.status(429).json({
+        error: 'Quá nhiều yêu cầu nộp bài từ địa chỉ mạng này. Vui lòng thử lại sau ít phút.',
+      });
+      return;
+    }
+    attemptSubmitRateLimiter.recordFailure(clientIp);
+
     const attemptId = typeof req.body?.attemptId === 'string' ? req.body.attemptId.trim() : '';
     const rawAnswers = req.body?.answers;
 
@@ -812,7 +961,6 @@ async function createApp() {
       if (!exam || (exam.status === 'draft' && !isAdmin)) {
         res.status(404).json({
           error: 'Không tìm thấy phần thi Listening tương ứng.',
-          fallbackToScript: true,
         });
         return;
       }
@@ -820,7 +968,6 @@ async function createApp() {
       if (!part) {
         res.status(404).json({
           error: 'Không tìm thấy Part Listening tương ứng.',
-          fallbackToScript: true,
         });
         return;
       }
@@ -834,16 +981,14 @@ async function createApp() {
       scriptText = rawText;
     } else {
       res.status(400).json({
-        error: 'Thiếu thông tin phần nghe (examId, partNumber) để tạo giọng đọc AI.',
-        fallbackToScript: true,
+        error: 'Thiếu thông tin phần nghe (examId, partNumber) để tạo âm thanh.',
       });
       return;
     }
 
     if (!scriptText) {
       res.status(400).json({
-        error: 'Part này chưa có kịch bản lời thoại (Audio Script) để chuyển thành giọng nói.',
-        fallbackToScript: true,
+        error: 'Phần nghe này hiện chưa có dữ liệu âm thanh khả dụng.',
       });
       return;
     }
@@ -875,8 +1020,7 @@ async function createApp() {
     if (!rateCheck.allowed) {
       res.setHeader('Retry-After', String(rateCheck.retryAfterSec));
       res.status(429).json({
-        error: 'Hệ thống đang giới hạn tốc độ tạo giọng đọc AI. Bạn có thể mở Audio Script để làm bài.',
-        fallbackToScript: true,
+        error: 'Hệ thống đang giới hạn tốc độ tạo âm thanh. Vui lòng thử lại sau ít phút.',
       });
       return;
     }
@@ -884,9 +1028,7 @@ async function createApp() {
     const ttsClient = getTtsClient();
     if (!ttsClient) {
       res.status(503).json({
-        error:
-          'Máy chủ chưa cấu hình GEMINI_API_KEY cho giọng đọc AI. Vui lòng mở Audio Script để tiếp tục làm bài.',
-        fallbackToScript: true,
+        error: 'Máy chủ chưa có tệp âm thanh gốc và hiện chưa cấu hình dịch vụ tạo giọng đọc.',
       });
       return;
     }
@@ -930,8 +1072,7 @@ async function createApp() {
         ttsResponse.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
       if (!base64Audio) {
         res.status(502).json({
-          error: 'Gemini TTS không trả về dữ liệu âm thanh. Vui lòng mở Audio Script để tiếp tục.',
-          fallbackToScript: true,
+          error: 'Không thể tạo tệp âm thanh cho phần nghe này. Vui lòng báo giám thị hoặc thử lại sau.',
         });
         return;
       }
@@ -948,8 +1089,7 @@ async function createApp() {
       const formatted = formatUserFriendlyGeminiError(err);
       console.warn('[tts] Gemini TTS failed:', err instanceof Error ? err.message : err);
       res.status(formatted.status).json({
-        error: `${formatted.message} Bạn có thể mở Audio Script để tiếp tục làm bài.`,
-        fallbackToScript: true,
+        error: `${formatted.message} Không thể tạo tệp âm thanh cho phần nghe này.`,
       });
     }
   });
@@ -1066,7 +1206,7 @@ async function createApp() {
                 {
                   text: `Digitize this ENTIRE English exam page (filename: "${
                     fileName || 'exam-page'
-                  }") into a complete Digital Exam JSON structure. Extract EVERY numbered question, ALL multiple-choice options (A, B, C) and their correct answers, strip all paper-only answer-sheet instructions, and output accurate { ymin, xmin, ymax, xmax } (0..1000) bounding boxes in visualBox / storyPictureBoxes for EVERY notice, sign, message card, or story illustration panel.`,
+                  }") into a complete Digital Exam JSON structure. Extract EVERY numbered question and ALL multiple-choice options (A, B, C). ONLY fill correct/correctList if the answer key is explicitly printed on the page (otherwise leave them empty and do NOT infer answers). Strip all paper-only answer-sheet instructions. Inspect EVERY Part (Part 1, Part 2, Part 3, Listening, Writing, etc.) and decide whether real visual elements (photos, illustrations, diagrams, charts, boxed notices/signs, or picture panels) are present; output accurate { ymin, xmin, ymax, xmax, pageNumber } (0..1000) bounding boxes in visualBox or storyPictureBoxes ONLY where genuine visuals exist, and omit boxes for text-only parts/questions.`,
                 },
               ],
             },
@@ -1196,6 +1336,15 @@ async function createApp() {
 
             const vBox = normalizeBox2D(q.visualBox);
             const vPage = vBox ? (extractPageNumber(q.visualBox) ?? 1) : undefined;
+            const printedCorrect = q.correct?.trim() || undefined;
+            const printedCorrectList =
+              Array.isArray(q.correctList) && q.correctList.length > 0
+                ? q.correctList.map((s) => s.trim()).filter(Boolean)
+                : undefined;
+            const isWritingPart = safeType === 'writing' || safeType === 'writing_pictures';
+            const hasPrintedAnswer = Boolean(
+              printedCorrect || (printedCorrectList && printedCorrectList.length > 0)
+            );
 
             return {
               id: `scan-p${partNumber}-q${qNum}-${Date.now()}`,
@@ -1206,11 +1355,12 @@ async function createApp() {
               visualBox: vBox,
               visualPage: vPage,
               options: cleanOptions && cleanOptions.length > 0 ? cleanOptions : undefined,
-              correct: q.correct?.trim() || undefined,
+              correct: printedCorrect,
               correctList:
-                Array.isArray(q.correctList) && q.correctList.length > 0
-                  ? q.correctList.map((s) => s.trim()).filter(Boolean)
+                printedCorrectList && printedCorrectList.length > 0
+                  ? printedCorrectList
                   : undefined,
+              answerSource: !isWritingPart && hasPrintedAnswer ? ('printed' as const) : undefined,
               minWords:
                 safeType === 'writing'
                   ? q.minWords || 25
@@ -1258,36 +1408,46 @@ async function createApp() {
         };
       });
 
-      // Pass 2 Automatic Visual Localization Fallback:
-      // If any Part 1 (mcq_card_split) question is missing visualBox OR any Part 7 (writing_pictures)
-      // part is missing storyPictureBoxes, run a fast focused localization call solely for boxes.
-      const missingNoticeQuestions: Array<{ partNumber: number; number: number; hint: string }> = [];
-      const missingStoryParts: number[] = [];
+      // Pass 2 Autonomous Visual Inspection & Localization across ALL Parts:
+      // Inspect any Part lacking Part-level boxes and any Question lacking visualBox (not limited
+      // to Part 1 or Part 7). The model decides whether each part/question genuinely contains a
+      // visual illustration, photo, diagram, or boxed notice — and omits text-only items.
+      const partsToInspect: Array<{ partNumber: number; title: string; type: string }> = [];
+      const questionsToInspect: Array<{ partNumber: number; number: number; hint: string }> = [];
 
       normalizedParts.forEach((part) => {
-        if (part.type === 'mcq_card_split') {
-          part.questions.forEach((q) => {
-            if (!q.visualBox) {
-              missingNoticeQuestions.push({
-                partNumber: part.partNumber,
-                number: q.number,
-                hint: q.cardTitle || q.cardBody?.slice(0, 60) || `Question ${q.number} notice`,
-              });
-            }
+        const hasPartBoxes = Boolean(part.storyPictureBoxes && part.storyPictureBoxes.length > 0);
+        if (!hasPartBoxes) {
+          partsToInspect.push({
+            partNumber: part.partNumber,
+            title: part.title,
+            type: part.type,
           });
         }
-        if (part.type === 'writing_pictures' && (!part.storyPictureBoxes || part.storyPictureBoxes.length === 0)) {
-          missingStoryParts.push(part.partNumber);
-        }
+        part.questions.forEach((q) => {
+          if (!q.visualBox && questionsToInspect.length < 24) {
+            questionsToInspect.push({
+              partNumber: part.partNumber,
+              number: q.number,
+              hint:
+                q.cardTitle ||
+                q.prompt?.slice(0, 60) ||
+                q.cardBody?.slice(0, 60) ||
+                `Part ${part.partNumber} Q${q.number}`,
+            });
+          }
+        });
       });
 
-      if (missingNoticeQuestions.length > 0 || missingStoryParts.length > 0) {
+      if (partsToInspect.length > 0 || questionsToInspect.length > 0) {
         try {
           const boxSchema = {
             type: Type.OBJECT,
             properties: {
               questionBoxes: {
                 type: Type.ARRAY,
+                description:
+                  'ONLY include questions that genuinely have a printed visual (boxed notice/sign/message card, illustration, photo, diagram, or picture choices). Omit text-only questions.',
                 items: {
                   type: Type.OBJECT,
                   properties: {
@@ -1301,8 +1461,10 @@ async function createApp() {
                   required: ['questionNumber', 'ymin', 'xmin', 'ymax', 'xmax'],
                 },
               },
-              storyParts: {
+              partBoxes: {
                 type: Type.ARRAY,
+                description:
+                  'ONLY include parts that genuinely have shared visual illustrations, photos, diagrams, maps, charts, or story panels accompanying the part. Omit text-only parts.',
                 items: {
                   type: Type.OBJECT,
                   properties: {
@@ -1326,21 +1488,26 @@ async function createApp() {
                 },
               },
             },
-            required: ['questionBoxes', 'storyParts'],
+            required: ['questionBoxes', 'partBoxes'],
           };
 
           const locPromptLines = [
-            'Locate exact tight bounding boxes (0..1000 integers: ymin, xmin, ymax, xmax, and 1-indexed pageNumber) on this exam document.',
+            'Inspect this uploaded exam document and DECIDE which Parts and Questions actually have printed visual graphics (illustrations, photographs, diagrams, maps, charts, comic/story panels, or boxed notices/signs/text-message cards).',
+            'Return tight bounding boxes (0..1000 integers: ymin, xmin, ymax, xmax, and 1-indexed pageNumber) ONLY where a real visual graphic exists.',
+            'CRITICAL: Do NOT invent boxes for plain text paragraphs or printed A/B/C text answer choices. If a Part or Question is text-only, omit it completely.',
           ];
-          if (missingNoticeQuestions.length > 0) {
+          if (partsToInspect.length > 0) {
             locPromptLines.push(
-              'Find the printed notice/sign/text-message/email box (EXCLUDE A/B/C options) for each of these questions:',
-              ...missingNoticeQuestions.map((m) => `- Question ${m.number}: "${m.hint}"`)
+              'Parts to check for shared Part-level images/illustrations/photos/diagrams (put matches in partBoxes):',
+              ...partsToInspect.map((p) => `- Part ${p.partNumber} (${p.type}): "${p.title}"`)
             );
           }
-          if (missingStoryParts.length > 0) {
+          if (questionsToInspect.length > 0) {
             locPromptLines.push(
-              `Find the 3 story illustration picture frames ordered left-to-right for Writing Part(s): ${missingStoryParts.join(', ')}.`
+              'Questions to check for individual Question-level visual cards/notices/pictures (put matches in questionBoxes, EXCLUDING A/B/C text options):',
+              ...questionsToInspect.map(
+                (m) => `- Part ${m.partNumber} Question ${m.number}: "${m.hint}"`
+              )
             );
           }
 
@@ -1382,7 +1549,7 @@ async function createApp() {
                 xmax?: number;
                 pageNumber?: number;
               }>;
-              storyParts?: Array<{
+              partBoxes?: Array<{
                 partNumber?: number;
                 boxes?: Array<{
                   ymin?: number;
@@ -1402,11 +1569,11 @@ async function createApp() {
               }
             }
 
-            const storyMap = new Map<
+            const partBoxMap = new Map<
               number,
               Array<{ box: [number, number, number, number]; page: number }>
             >();
-            for (const sp of locParsed.storyParts || []) {
+            for (const sp of locParsed.partBoxes || []) {
               if (typeof sp.partNumber !== 'number' || !Array.isArray(sp.boxes)) continue;
               const entries = sp.boxes
                 .map((b) => ({ box: normalizeBox2D(b), page: extractPageNumber(b) ?? 1 }))
@@ -1415,7 +1582,7 @@ async function createApp() {
                     Boolean(e.box)
                 );
               if (entries.length > 0) {
-                storyMap.set(sp.partNumber, entries);
+                partBoxMap.set(sp.partNumber, entries);
               }
             }
 
@@ -1429,19 +1596,207 @@ async function createApp() {
                   }
                 }
               });
-              if (part.type === 'writing_pictures' && (!part.storyPictureBoxes || part.storyPictureBoxes.length === 0)) {
-                const foundStory = storyMap.get(part.partNumber) ?? storyMap.values().next().value;
-                if (foundStory && foundStory.length > 0) {
-                  part.storyPictureBoxes = foundStory.map((e) => e.box);
-                  part.storyPicturePages = foundStory.map((e) => e.page);
+              if (!part.storyPictureBoxes || part.storyPictureBoxes.length === 0) {
+                const foundPartImgs = partBoxMap.get(part.partNumber);
+                if (foundPartImgs && foundPartImgs.length > 0) {
+                  part.storyPictureBoxes = foundPartImgs.map((e) => e.box);
+                  part.storyPicturePages = foundPartImgs.map((e) => e.page);
                 }
               }
             });
           }
         } catch (locErr) {
           console.warn(
-            '[scan-exam] Pass 2 visual box fallback skipped:',
+            '[scan-exam] Pass 2 visual inspection skipped:',
             locErr instanceof Error ? locErr.message : locErr
+          );
+        }
+      }
+
+      // Pass 3: Separate text-only, high-thinking AI call to propose answers + 1-sentence explanation
+      // for objective questions that did NOT have a printed answer key on the scanned page.
+      const unansweredTargets: Array<{
+        partIdx: number;
+        qIdx: number;
+        questionId: string;
+        number: number;
+        partType: ExamPart['type'];
+        partTitle: string;
+        instruction: string;
+        passageContext: string;
+        cardTitle?: string;
+        cardBody?: string;
+        prompt?: string;
+        options?: Array<{ key: string; text: string }>;
+      }> = [];
+
+      normalizedParts.forEach((part, partIdx) => {
+        const passagePieces: string[] = [];
+        if (part.passageTitle) passagePieces.push(`Title: ${part.passageTitle}`);
+        if (part.passageTemplate) passagePieces.push(part.passageTemplate);
+        if (part.passageBlocks?.length) {
+          part.passageBlocks.forEach((b) => {
+            if (b.heading) passagePieces.push(b.heading);
+            if (b.paragraphs?.length) passagePieces.push(b.paragraphs.join('\n'));
+          });
+        }
+        if (part.audioScript) passagePieces.push(`Audio Script:\n${part.audioScript}`);
+        const passageContext = passagePieces.join('\n').slice(0, 6000);
+
+        part.questions.forEach((q, qIdx) => {
+          if (isWritingQuestion(part, q)) return;
+          const hasAnswer = Boolean(q.correct?.trim() || (q.correctList && q.correctList.length > 0));
+          if (!hasAnswer) {
+            // Mark as ai_suggested right away so even if Pass 3 fails, it cannot publish unreviewed.
+            q.answerSource = 'ai_suggested';
+            unansweredTargets.push({
+              partIdx,
+              qIdx,
+              questionId: q.id,
+              number: q.number,
+              partType: part.type,
+              partTitle: part.title,
+              instruction: part.instruction,
+              passageContext,
+              cardTitle: q.cardTitle,
+              cardBody: q.cardBody,
+              prompt: q.prompt,
+              options: q.options,
+            });
+          }
+        });
+      });
+
+      if (unansweredTargets.length > 0) {
+        try {
+          const suggestionSchema = {
+            type: 'object',
+            properties: {
+              suggestions: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    questionId: { type: 'string' },
+                    number: { type: 'integer' },
+                    correct: {
+                      type: 'string',
+                      description:
+                        'For MCQ questions, the proposed option key (e.g. "A", "B", or "C"). Leave "" for open-cloze/fill-in questions.',
+                    },
+                    correctList: {
+                      type: 'array',
+                      items: { type: 'string' },
+                      description:
+                        'For open-cloze or listening_form questions, list 1 to 3 accepted words/answers. Leave [] for MCQ questions.',
+                    },
+                    explanation: {
+                      type: 'string',
+                      description:
+                        'One concise sentence in Vietnamese explaining why this answer is proposed.',
+                    },
+                  },
+                  required: ['questionId', 'number', 'correct', 'correctList', 'explanation'],
+                },
+              },
+            },
+            required: ['suggestions'],
+          };
+
+          const textOnlyPayload = unansweredTargets.map((t) => ({
+            questionId: t.questionId,
+            number: t.number,
+            partType: t.partType,
+            partTitle: t.partTitle,
+            instruction: t.instruction,
+            passageContext: t.passageContext || undefined,
+            cardTitle: t.cardTitle,
+            cardBody: t.cardBody,
+            prompt: t.prompt,
+            options: t.options,
+          }));
+
+          const { result: suggestionInteraction } = await callWithRetryAndFallback({
+            models: ['gemini-4-hydrogen'],
+            maxRetriesPerModel: 1,
+            baseDelayMs: 1000,
+            invoke: (suggestionModel) =>
+              ai.interactions.create({
+                model: suggestionModel,
+                system_instruction:
+                  'You are a careful English assessment reviewer. Given extracted text-only exam questions that have no printed answer key, propose the most likely correct answer for each question and provide EXACTLY ONE concise sentence in Vietnamese explaining why. Return strictly valid JSON matching the schema.',
+                input: `Propose answers and a 1-sentence Vietnamese explanation for these extracted exam questions:\n${JSON.stringify(
+                  textOnlyPayload,
+                  null,
+                  2
+                )}`,
+                generation_config: {
+                  thinking_level: 'high',
+                },
+                response_format: {
+                  type: 'text',
+                  mime_type: 'application/json',
+                  schema: suggestionSchema,
+                },
+                store: false,
+              }),
+          });
+
+          const rawSuggestions = (suggestionInteraction.output_text || '').trim();
+          if (rawSuggestions) {
+            const parsedSuggestions = parseGeminiJson<{
+              suggestions?: Array<{
+                questionId?: string;
+                number?: number;
+                correct?: string;
+                correctList?: string[];
+                explanation?: string;
+              }>;
+            }>(rawSuggestions).data;
+
+            const suggestionById = new Map<
+              string,
+              { correct?: string; correctList?: string[]; explanation?: string }
+            >();
+            for (const s of parsedSuggestions.suggestions || []) {
+              if (s.questionId) {
+                suggestionById.set(s.questionId, s);
+              }
+            }
+
+            unansweredTargets.forEach((target) => {
+              const found =
+                suggestionById.get(target.questionId) ||
+                (parsedSuggestions.suggestions || []).find((s) => s.number === target.number);
+              const qRef = normalizedParts[target.partIdx]?.questions[target.qIdx];
+              if (!qRef) return;
+              qRef.answerSource = 'ai_suggested';
+              if (found) {
+                if (qRef.options && qRef.options.length > 0) {
+                  const proposedKey = (found.correct || '').trim().toUpperCase();
+                  if (qRef.options.some((opt) => opt.key.toUpperCase() === proposedKey)) {
+                    qRef.correct = proposedKey;
+                  }
+                } else {
+                  const list = Array.isArray(found.correctList)
+                    ? found.correctList.map((item) => item.trim()).filter(Boolean)
+                    : found.correct?.trim()
+                      ? [found.correct.trim()]
+                      : [];
+                  if (list.length > 0) {
+                    qRef.correctList = list;
+                  }
+                }
+                if (found.explanation?.trim()) {
+                  qRef.explanation = found.explanation.trim();
+                }
+              }
+            });
+          }
+        } catch (suggestErr) {
+          console.warn(
+            '[scan-exam] Pass 3 text-only AI answer suggestion failed:',
+            suggestErr instanceof Error ? suggestErr.message : suggestErr
           );
         }
       }
@@ -1465,6 +1820,7 @@ async function createApp() {
             : skill === 'listening'
               ? 35
               : 60,
+        status: 'draft',
         source: 'scanned',
         overallConfidence,
         createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),

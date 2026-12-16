@@ -50,7 +50,13 @@ import {
   createBlankExam,
   createEmptyPartTemplate,
 } from '../utils/examTemplates';
-import { sanitizePaperInstruction } from '../utils/examLogic';
+import {
+  canPublishExam,
+  findUnconfirmedAiQuestions,
+  isWritingQuestion,
+  resolveQuestionAnswerSource,
+  sanitizePaperInstruction,
+} from '../utils/examLogic';
 import {
   duplicateQuestionInPart,
   renumberExamQuestions,
@@ -210,6 +216,7 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
     () => validationIssues.filter((i) => i.severity === 'error'),
     [validationIssues]
   );
+  const unconfirmedAiQuestions = useMemo(() => findUnconfirmedAiQuestions(draft), [draft]);
 
   const totalQuestions = useMemo(
     () => draft.parts.reduce((acc, p) => acc + p.questions.length, 0),
@@ -671,11 +678,27 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
       return;
     }
 
+    const desiredStatus: 'draft' | 'published' =
+      normalized.status === 'published' ? 'published' : 'draft';
+    if (desiredStatus === 'published') {
+      const publishCheck = canPublishExam(normalized);
+      if (!publishCheck.ok) {
+        setErrorMsg(publishCheck.error);
+        const firstUnconfirmed = findUnconfirmedAiQuestions(normalized)[0];
+        if (firstUnconfirmed) {
+          selectPartAndQuestion(firstUnconfirmed.partIdx, firstUnconfirmed.qIdx);
+        }
+        setBuilderMode('visual');
+        return;
+      }
+    }
+
     setIsSaving(true);
     try {
       const cleanedExam: Exam = {
         ...normalized,
         title: normalized.title.trim(),
+        status: desiredStatus,
         source: normalized.source === 'builtin' ? 'manual' : normalized.source || 'manual',
         createdAt: normalized.createdAt || new Date().toISOString().slice(0, 16).replace('T', ' '),
         parts: normalized.parts.map((p, idx) => ({
@@ -813,6 +836,37 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
             </select>
           )}
 
+          <select
+            aria-label="Trạng thái phát hành đề thi"
+            data-testid="builder-status-select"
+            value={draft.status === 'published' ? 'published' : 'draft'}
+            onChange={(e) => {
+              const nextStatus = e.target.value as 'draft' | 'published';
+              if (nextStatus === 'published' && unconfirmedAiQuestions.length > 0) {
+                setErrorMsg(
+                  `Còn ${unconfirmedAiQuestions.length} câu đáp án AI đề xuất chưa xác nhận (Câu ${unconfirmedAiQuestions
+                    .map((u) => u.number)
+                    .join(', ')}). Hãy xác nhận từng câu trước khi phát hành.`
+                );
+                const first = unconfirmedAiQuestions[0];
+                if (first) selectPartAndQuestion(first.partIdx, first.qIdx);
+                return;
+              }
+              setErrorMsg('');
+              updateExamMeta({ status: nextStatus });
+            }}
+            className={`text-xs border rounded-lg px-2.5 py-1.5 font-display font-bold outline-none cursor-pointer ${
+              draft.status === 'published'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                : 'border-amber-300 bg-amber-50 text-amber-900'
+            }`}
+          >
+            <option value="draft">Bản nháp (Draft)</option>
+            <option value="published" disabled={unconfirmedAiQuestions.length > 0}>
+              Phát hành (Published)
+            </option>
+          </select>
+
           <button
             type="button"
             disabled={isSaving}
@@ -824,10 +878,41 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
             ) : (
               <Save className="w-3.5 h-3.5" aria-hidden="true" />
             )}
-            Lưu đề
+            {draft.status === 'published' ? 'Lưu & Phát hành' : 'Lưu bản nháp'}
           </button>
         </div>
       </div>
+
+      {/* Prominent banner when unconfirmed AI-suggested answers remain */}
+      {unconfirmedAiQuestions.length > 0 && (
+        <div
+          role="status"
+          data-testid="unconfirmed-ai-banner"
+          className="bg-amber-50 border border-amber-300 text-amber-950 rounded-xl px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="inline-flex items-center gap-2 font-semibold">
+            <Sparkles className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+            <span>
+              Còn <strong>{unconfirmedAiQuestions.length}</strong> câu có đáp án do AI đề xuất chưa
+              xác nhận (Câu {unconfirmedAiQuestions.map((u) => u.number).join(', ')}). Đề sẽ giữ ở
+              trạng thái <strong>Bản nháp</strong> cho tới khi bạn xác nhận hết.
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const first = unconfirmedAiQuestions[0];
+              if (first) {
+                selectPartAndQuestion(first.partIdx, first.qIdx);
+                setBuilderMode('visual');
+              }
+            }}
+            className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-display font-bold text-[11px] whitespace-nowrap cursor-pointer"
+          >
+            Xem câu {unconfirmedAiQuestions[0].number}
+          </button>
+        </div>
+      )}
 
       {/* Collapsible Compact Exam Settings Drawer */}
       {showSettingsPanel && (
@@ -1211,6 +1296,10 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
                               q.prompt?.trim() ||
                               `Câu hỏi ${q.number}`;
 
+                            const qIsAiSuggested =
+                              !isWritingQuestion(part, q) &&
+                              resolveQuestionAnswerSource(q, draft.source) === 'ai_suggested';
+
                             return (
                               <div
                                 key={q.id}
@@ -1265,7 +1354,9 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
                                     ? 'border-t-2 border-t-[#4338CA] bg-indigo-50/70'
                                     : isQActive
                                       ? 'bg-white border border-[#4338CA]/40 shadow-2xs'
-                                      : 'border border-transparent hover:bg-white/90 hover:border-slate-200/80'
+                                      : qIsAiSuggested
+                                        ? 'bg-amber-50/80 border border-amber-300/80'
+                                        : 'border border-transparent hover:bg-white/90 hover:border-slate-200/80'
                                 }`}
                               >
                                 <button
@@ -1280,7 +1371,11 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
                                   />
                                   <span
                                     className={`font-mono tabular-nums text-[11px] font-bold shrink-0 ${
-                                      isQActive ? 'text-[#4338CA]' : 'text-slate-500'
+                                      isQActive
+                                        ? 'text-[#4338CA]'
+                                        : qIsAiSuggested
+                                          ? 'text-amber-800'
+                                          : 'text-slate-500'
                                     }`}
                                   >
                                     Q{q.number}
@@ -1294,6 +1389,14 @@ export const AdminExamBuilder: React.FC<AdminExamBuilderProps> = ({
                                   >
                                     {qLabel}
                                   </span>
+                                  {qIsAiSuggested && (
+                                    <span
+                                      title="Đáp án AI đề xuất — cần xác nhận"
+                                      className="ml-auto px-1 py-0.2 rounded bg-amber-200 text-amber-900 font-mono text-[9px] font-bold shrink-0"
+                                    >
+                                      AI
+                                    </span>
+                                  )}
                                 </button>
 
                                 {part.questions.length > 1 && (
