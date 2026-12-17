@@ -5,7 +5,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 import { DEFAULT_EXAMS } from './server/data/defaultExams.ts';
 import {
   createLoginRateLimiter,
@@ -148,139 +148,139 @@ function mutateStore<T>(mutator: (store: StoreData) => T): Promise<T> {
 }
 
 const SCAN_RESPONSE_SCHEMA = {
-  type: Type.OBJECT,
+  type: 'object',
   properties: {
     title: {
-      type: Type.STRING,
+      type: 'string',
       description: 'Clean digital exam title derived from the page.',
     },
     skill: {
-      type: Type.STRING,
+      type: 'string',
       description: 'Either "reading_writing" or "listening".',
     },
     durationMinutes: {
-      type: Type.INTEGER,
+      type: 'integer',
       description: 'Recommended exam duration in minutes (e.g., 60 for Reading & Writing, 35 for Listening).',
     },
     overallConfidence: {
-      type: Type.NUMBER,
+      type: 'number',
       description: 'Overall OCR & structural extraction confidence from 0.0 to 1.0.',
     },
     removedPaperInstructions: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
+      type: 'array',
+      items: { type: 'string' },
       description: 'List of paper-based phrases detected and removed (e.g., "Write on your answer sheet").',
     },
     parts: {
-      type: Type.ARRAY,
+      type: 'array',
       items: {
-        type: Type.OBJECT,
+        type: 'object',
         properties: {
-          partNumber: { type: Type.INTEGER },
+          partNumber: { type: 'integer' },
           rubricCode: {
-            type: Type.STRING,
+            type: 'string',
             description: 'Section rubric identifier e.g. demoRwPart1, demoRwPart4, demoRwPart6, demoLPart1.',
           },
-          title: { type: Type.STRING },
+          title: { type: 'string' },
           originalPaperInstruction: {
-            type: Type.STRING,
+            type: 'string',
             description: 'The verbatim instruction printed on the paper sheet.',
           },
           instruction: {
-            type: Type.STRING,
+            type: 'string',
             description: 'Converted digital instruction with all paper answer-sheet directions removed.',
           },
           type: {
-            type: Type.STRING,
+            type: 'string',
             description:
               'One of: mcq_card_split, split_mcq, split_cloze_mcq, cloze_open, writing, writing_pictures, listening_mcq, listening_form.',
           },
-          passageTitle: { type: Type.STRING },
+          passageTitle: { type: 'string' },
           passageTemplate: {
-            type: Type.STRING,
+            type: 'string',
             description: 'Passage text for cloze tasks using {{gap:N}} placeholders for numbered gaps.',
           },
           passageParagraphs: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
+            type: 'array',
+            items: { type: 'string' },
             description: 'Paragraphs of reading passage for split_mcq tasks.',
           },
-          audioScript: { type: Type.STRING },
-          formTitle: { type: Type.STRING },
+          audioScript: { type: 'string' },
+          formTitle: { type: 'string' },
           storyPictureBoxes: {
-            type: Type.ARRAY,
+            type: 'array',
             description:
               'Optional list of tight bounding boxes (integers 0..1000, 1-indexed pageNumber) surrounding any shared illustrations, photos, diagrams, maps, charts, or story panels belonging to THIS part (any Part number: Part 2 reading photos, Listening diagrams, Writing pictures, etc.). Leave empty [] if this part is text-only.',
             items: {
-              type: Type.OBJECT,
+              type: 'object',
               properties: {
-                ymin: { type: Type.INTEGER },
-                xmin: { type: Type.INTEGER },
-                ymax: { type: Type.INTEGER },
-                xmax: { type: Type.INTEGER },
-                pageNumber: { type: Type.INTEGER },
+                ymin: { type: 'integer' },
+                xmin: { type: 'integer' },
+                ymax: { type: 'integer' },
+                xmax: { type: 'integer' },
+                pageNumber: { type: 'integer' },
               },
               required: ['ymin', 'xmin', 'ymax', 'xmax'],
             },
           },
-          confidence: { type: Type.NUMBER },
+          confidence: { type: 'number' },
           questions: {
-            type: Type.ARRAY,
+            type: 'array',
             items: {
-              type: Type.OBJECT,
+              type: 'object',
               properties: {
-                number: { type: Type.INTEGER },
+                number: { type: 'integer' },
                 prompt: {
-                  type: Type.STRING,
+                  type: 'string',
                   description: 'Question prompt text (or empty string "" if none).',
                 },
                 cardTitle: {
-                  type: Type.STRING,
+                  type: 'string',
                   description: 'Notice/message/sign heading if the question has a boxed card (or "" if not applicable).',
                 },
                 cardBody: {
-                  type: Type.STRING,
+                  type: 'string',
                   description: 'Full notice/message text if the question has a boxed card (or "" if not applicable).',
                 },
                 visualBox: {
-                  type: Type.OBJECT,
+                  type: 'object',
                   description:
                     'Optional tight bounding box (integers 0..1000, 1-indexed pageNumber) around an individual question visual stimulus (notice, sign, message box, email card, illustration, photo, or diagram) in ANY Part. Omit if this question is text-only with no visual graphic.',
                   properties: {
-                    ymin: { type: Type.INTEGER },
-                    xmin: { type: Type.INTEGER },
-                    ymax: { type: Type.INTEGER },
-                    xmax: { type: Type.INTEGER },
-                    pageNumber: { type: Type.INTEGER },
+                    ymin: { type: 'integer' },
+                    xmin: { type: 'integer' },
+                    ymax: { type: 'integer' },
+                    xmax: { type: 'integer' },
+                    pageNumber: { type: 'integer' },
                   },
                   required: ['ymin', 'xmin', 'ymax', 'xmax'],
                 },
                 options: {
-                  type: Type.ARRAY,
+                  type: 'array',
                   description:
                     'For ALL multiple-choice questions (Part 1, 2, 3, 4, Listening MCQ), MUST list ALL printed choices (A, B, C) with pure choice text (strip A./B./C. prefixes). Use [] ONLY for writing or open-cloze tasks.',
                   items: {
-                    type: Type.OBJECT,
+                    type: 'object',
                     properties: {
-                      key: { type: Type.STRING },
-                      text: { type: Type.STRING },
+                      key: { type: 'string' },
+                      text: { type: 'string' },
                     },
                     required: ['key', 'text'],
                   },
                 },
                 correct: {
-                  type: Type.STRING,
+                  type: 'string',
                   description:
                     'ONLY fill the correct option key ("A", "B", or "C") when the answer is EXPLICITLY PRINTED or marked on the exam page (e.g., printed answer key). Otherwise MUST be empty string "". DO NOT guess or infer answers.',
                 },
                 correctList: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
+                  type: 'array',
+                  items: { type: 'string' },
                   description:
                     'ONLY fill accepted short answers when EXPLICITLY PRINTED on the exam page. Otherwise leave empty []. DO NOT guess or infer answers.',
                 },
-                minWords: { type: Type.INTEGER },
-                confidence: { type: Type.NUMBER },
+                minWords: { type: 'integer' },
+                confidence: { type: 'number' },
               },
               required: ['number', 'prompt', 'cardTitle', 'cardBody', 'options', 'correct', 'confidence'],
             },
@@ -373,16 +373,32 @@ function setScanCache(hash: string, value: CachedScanResult): void {
   scanResultCache.set(hash, value);
 }
 
-function buildModelConfig(modelName: string, baseConfig: Record<string, unknown>) {
-  // gemini-4-* supports ThinkingLevel.LOW (faster, far less prone to 503/timeouts on Vision OCR)
-  // and must NOT receive deprecated sampling parameters like temperature/topP/topK.
-  if (modelName.startsWith('gemini-4-')) {
+function buildScanMediaInputBlock(mimeType: string, base64Data: string) {
+  if (mimeType === 'application/pdf') {
     return {
-      ...baseConfig,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      type: 'document' as const,
+      mime_type: 'application/pdf',
+      data: base64Data,
     };
   }
-  return baseConfig;
+  return {
+    type: 'image' as const,
+    mime_type: mimeType,
+    data: base64Data,
+  };
+}
+
+function buildInteractionGenerationConfig(modelName: string, maxOutputTokens?: number) {
+  // gemini-4-* supports thinking_level: "low" (faster, less prone to 503/timeouts on Vision OCR)
+  // and must NOT receive deprecated sampling parameters like temperature/top_p/top_k.
+  const config: { thinking_level?: 'low' | 'medium' | 'high'; max_output_tokens?: number } = {};
+  if (modelName.startsWith('gemini-4-')) {
+    config.thinking_level = 'low';
+  }
+  if (typeof maxOutputTokens === 'number') {
+    config.max_output_tokens = maxOutputTokens;
+  }
+  return config;
 }
 
 const EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
@@ -1193,33 +1209,29 @@ async function createApp() {
           console.warn(`[scan-exam] Failing over ${fromModel} -> ${toModel}: ${reason}`);
         },
         invoke: (candidateModel) =>
-          ai.models.generateContent({
+          ai.interactions.create({
             model: candidateModel,
-            contents: {
-              parts: [
-                {
-                  inlineData: {
-                    mimeType: normalizedMime,
-                    data: cleanedBase64,
-                  },
-                },
-                {
-                  text: `Digitize this ENTIRE English exam page (filename: "${
-                    fileName || 'exam-page'
-                  }") into a complete Digital Exam JSON structure. Extract EVERY numbered question and ALL multiple-choice options (A, B, C). ONLY fill correct/correctList if the answer key is explicitly printed on the page (otherwise leave them empty and do NOT infer answers). Strip all paper-only answer-sheet instructions. Inspect EVERY Part (Part 1, Part 2, Part 3, Listening, Writing, etc.) and decide whether real visual elements (photos, illustrations, diagrams, charts, boxed notices/signs, or picture panels) are present; output accurate { ymin, xmin, ymax, xmax, pageNumber } (0..1000) bounding boxes in visualBox or storyPictureBoxes ONLY where genuine visuals exist, and omit boxes for text-only parts/questions.`,
-                },
-              ],
+            system_instruction: SCAN_SYSTEM_PROMPT,
+            input: [
+              buildScanMediaInputBlock(normalizedMime, cleanedBase64),
+              {
+                type: 'text',
+                text: `Digitize this ENTIRE English exam page (filename: "${
+                  fileName || 'exam-page'
+                }") into a complete Digital Exam JSON structure. Extract EVERY numbered question and ALL multiple-choice options (A, B, C). ONLY fill correct/correctList if the answer key is explicitly printed on the page (otherwise leave them empty and do NOT infer answers). Strip all paper-only answer-sheet instructions. Inspect EVERY Part (Part 1, Part 2, Part 3, Listening, Writing, etc.) and decide whether real visual elements (photos, illustrations, diagrams, charts, boxed notices/signs, or picture panels) are present; output accurate { ymin, xmin, ymax, xmax, pageNumber } (0..1000) bounding boxes in visualBox or storyPictureBoxes ONLY where genuine visuals exist, and omit boxes for text-only parts/questions.`,
+              },
+            ],
+            generation_config: buildInteractionGenerationConfig(candidateModel, 32768),
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: SCAN_RESPONSE_SCHEMA,
             },
-            config: buildModelConfig(candidateModel, {
-              systemInstruction: SCAN_SYSTEM_PROMPT,
-              responseMimeType: 'application/json',
-              responseSchema: SCAN_RESPONSE_SCHEMA,
-              maxOutputTokens: 32768,
-            }),
+            store: false,
           }),
       });
 
-      const rawJson = (response.text ?? '').trim();
+      const rawJson = (response.output_text ?? '').trim();
       if (!rawJson) {
         res.status(502).json({
           error: 'Gemini Vision không trả về dữ liệu cấu trúc. Vui lòng thử lại với ảnh rõ nét hơn.',
@@ -1269,12 +1281,12 @@ async function createApp() {
         parsed = result.data;
         if (result.repaired) {
           console.warn(
-            `[scan-exam] Auto-repaired Gemini JSON output for "${fileName || 'upload'}" (len=${rawJson.length}, finishReason=${response.candidates?.[0]?.finishReason ?? 'unknown'})`
+            `[scan-exam] Auto-repaired Gemini JSON output for "${fileName || 'upload'}" (len=${rawJson.length}, status=${response.status ?? 'unknown'})`
           );
         }
       } catch (parseErr) {
         console.error(
-          `[scan-exam] Unrecoverable JSON error (len=${rawJson.length}, finishReason=${response.candidates?.[0]?.finishReason ?? 'unknown'}):`,
+          `[scan-exam] Unrecoverable JSON error (len=${rawJson.length}, status=${response.status ?? 'unknown'}):`,
           parseErr instanceof Error ? parseErr.message : parseErr
         );
         res.status(502).json({
@@ -1442,43 +1454,43 @@ async function createApp() {
       if (partsToInspect.length > 0 || questionsToInspect.length > 0) {
         try {
           const boxSchema = {
-            type: Type.OBJECT,
+            type: 'object',
             properties: {
               questionBoxes: {
-                type: Type.ARRAY,
+                type: 'array',
                 description:
                   'ONLY include questions that genuinely have a printed visual (boxed notice/sign/message card, illustration, photo, diagram, or picture choices). Omit text-only questions.',
                 items: {
-                  type: Type.OBJECT,
+                  type: 'object',
                   properties: {
-                    questionNumber: { type: Type.INTEGER },
-                    ymin: { type: Type.INTEGER },
-                    xmin: { type: Type.INTEGER },
-                    ymax: { type: Type.INTEGER },
-                    xmax: { type: Type.INTEGER },
-                    pageNumber: { type: Type.INTEGER },
+                    questionNumber: { type: 'integer' },
+                    ymin: { type: 'integer' },
+                    xmin: { type: 'integer' },
+                    ymax: { type: 'integer' },
+                    xmax: { type: 'integer' },
+                    pageNumber: { type: 'integer' },
                   },
                   required: ['questionNumber', 'ymin', 'xmin', 'ymax', 'xmax'],
                 },
               },
               partBoxes: {
-                type: Type.ARRAY,
+                type: 'array',
                 description:
                   'ONLY include parts that genuinely have shared visual illustrations, photos, diagrams, maps, charts, or story panels accompanying the part. Omit text-only parts.',
                 items: {
-                  type: Type.OBJECT,
+                  type: 'object',
                   properties: {
-                    partNumber: { type: Type.INTEGER },
+                    partNumber: { type: 'integer' },
                     boxes: {
-                      type: Type.ARRAY,
+                      type: 'array',
                       items: {
-                        type: Type.OBJECT,
+                        type: 'object',
                         properties: {
-                          ymin: { type: Type.INTEGER },
-                          xmin: { type: Type.INTEGER },
-                          ymax: { type: Type.INTEGER },
-                          xmax: { type: Type.INTEGER },
-                          pageNumber: { type: Type.INTEGER },
+                          ymin: { type: 'integer' },
+                          xmin: { type: 'integer' },
+                          ymax: { type: 'integer' },
+                          xmax: { type: 'integer' },
+                          pageNumber: { type: 'integer' },
                         },
                         required: ['ymin', 'xmin', 'ymax', 'xmax'],
                       },
@@ -1517,28 +1529,23 @@ async function createApp() {
             maxRetriesPerModel: 1,
             baseDelayMs: 900,
             invoke: (candidateModel) =>
-              ai.models.generateContent({
+              ai.interactions.create({
                 model: candidateModel,
-                contents: {
-                  parts: [
-                    {
-                      inlineData: {
-                        mimeType: normalizedMime,
-                        data: cleanedBase64,
-                      },
-                    },
-                    { text: locPromptLines.join('\n') },
-                  ],
+                input: [
+                  buildScanMediaInputBlock(normalizedMime, cleanedBase64),
+                  { type: 'text', text: locPromptLines.join('\n') },
+                ],
+                generation_config: buildInteractionGenerationConfig(candidateModel, 8192),
+                response_format: {
+                  type: 'text',
+                  mime_type: 'application/json',
+                  schema: boxSchema,
                 },
-                config: buildModelConfig(candidateModel, {
-                  responseMimeType: 'application/json',
-                  responseSchema: boxSchema,
-                  maxOutputTokens: 4096,
-                }),
+                store: false,
               }),
           });
 
-          const locRaw = (locResponse.text ?? '').trim();
+          const locRaw = (locResponse.output_text ?? '').trim();
           if (locRaw) {
             const locParsed = parseGeminiJson<{
               questionBoxes?: Array<{
@@ -1716,8 +1723,9 @@ async function createApp() {
             options: t.options,
           }));
 
+          const suggestionChain = [modelUsed, ...modelChain.filter((m) => m !== modelUsed)];
           const { result: suggestionInteraction } = await callWithRetryAndFallback({
-            models: ['gemini-4-hydrogen'],
+            models: suggestionChain,
             maxRetriesPerModel: 1,
             baseDelayMs: 1000,
             invoke: (suggestionModel) =>

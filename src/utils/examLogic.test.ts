@@ -881,9 +881,58 @@ test('47. evictFinishedOrExpiredAttempts trims only submitted or expired attempt
   assert.equal(untouched.length, 5);
 });
 
+test('48. resolveGeminiModelChain strips quotes, models/ prefixes, API-key-like tokens, deprecated or malformed entries and falls back safely', () => {
+  // Quoted comma-separated value (common when copying from .env.example into Secrets)
+  assert.deepEqual(
+    resolveGeminiModelChain('"gemini-4-hydrogen,gemini-3.5-flash-lite"'),
+    ['gemini-4-hydrogen', 'gemini-3.5-flash-lite']
+  );
 
+  // Leading models/ prefix, mixed quotes, duplicates, and whitespace
+  assert.deepEqual(
+    resolveGeminiModelChain(" 'models/gemini-4-hydrogen', models/gemini-4-hydrogen ; gemini-3.5-flash-lite "),
+    ['gemini-4-hydrogen', 'gemini-3.5-flash-lite']
+  );
 
+  // Deprecated, malformed, or accidentally pasted API-key tokens fall back to safe defaults
+  assert.deepEqual(
+    resolveGeminiModelChain('gemini-1.5-flash, gemini-2.0-flash, gemini-pro, invalid model name!'),
+    ['gemini-4-hydrogen', 'gemini-3.5-flash-lite']
+  );
+  assert.deepEqual(
+    resolveGeminiModelChain('AQ.Ab8RN6TEST_ACCIDENTAL_KEY_VALUE'),
+    ['gemini-4-hydrogen', 'gemini-3.5-flash-lite']
+  );
 
+  // Friendly error formatting for unexpected model name format
+  const formatted = formatUserFriendlyGeminiError(
+    new Error('{"error":{"code":400,"message":"* GenerateContentRequest.model: unexpected model name format","status":"INVALID_ARGUMENT"}}')
+  );
+  assert.equal(formatted.status, 400);
+  assert.equal(formatted.retryable, false);
+  assert.ok(formatted.message.includes('GEMINI_SCAN_MODELS'));
+});
 
+test('49. callWithRetryAndFallback immediately fails over to fallback model when primary hits daily 429 quota', async () => {
+  const calls: string[] = [];
+  const res = await callWithRetryAndFallback({
+    models: ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'],
+    maxRetriesPerModel: 2,
+    sleep: async () => {},
+    invoke: async (model) => {
+      calls.push(model);
+      if (model === 'gemini-4-hydrogen') {
+        const err = new Error('429 Rate limit exceeded for model gemini-4-hydrogen (limit: 20 requests per day on Free Tier). Please retry in 3h14m.');
+        (err as Error & { status?: number }).status = 429;
+        throw err;
+      }
+      return 'ok-from-fallback';
+    },
+  });
 
-
+  assert.equal(res.result, 'ok-from-fallback');
+  assert.equal(res.modelUsed, 'gemini-3.5-flash-lite');
+  assert.equal(res.fellBack, true);
+  // Should NOT waste retries on the daily-exhausted primary model
+  assert.deepEqual(calls, ['gemini-4-hydrogen', 'gemini-3.5-flash-lite']);
+});

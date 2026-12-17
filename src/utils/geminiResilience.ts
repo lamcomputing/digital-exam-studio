@@ -11,12 +11,36 @@ export const DEFAULT_GEMINI_SCAN_MODELS = [
   'gemini-3.5-flash-lite',
 ] as const;
 
+const DEPRECATED_MODEL_PATTERN = /^gemini-(?:1\.5|2\.0)-|^gemini-pro$/i;
+const VALID_GEMINI_MODEL_PATTERN = /^gemini-[a-z0-9][a-z0-9._-]{1,80}$/i;
+
+export function sanitizeGeminiModelName(raw: string): string | null {
+  const cleaned = raw
+    .trim()
+    .replace(/^['"`[\s]+|['"`\]\s]+$/g, '')
+    .replace(/^models\//i, '')
+    .trim();
+
+  if (!cleaned) return null;
+  if (DEPRECATED_MODEL_PATTERN.test(cleaned)) return null;
+  if (!VALID_GEMINI_MODEL_PATTERN.test(cleaned)) return null;
+  return cleaned;
+}
+
 export function resolveGeminiModelChain(envModels?: string): string[] {
   if (envModels && envModels.trim()) {
-    const parsed = envModels
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const unwrapped = envModels.trim().replace(/^['"`\[]+|['"`\]]+$/g, '');
+    const seen = new Set<string>();
+    const parsed: string[] = [];
+
+    for (const token of unwrapped.split(/[\s,;]+/)) {
+      const safeModel = sanitizeGeminiModelName(token);
+      if (safeModel && !seen.has(safeModel)) {
+        seen.add(safeModel);
+        parsed.push(safeModel);
+      }
+    }
+
     if (parsed.length > 0) return parsed;
   }
   return [...DEFAULT_GEMINI_SCAN_MODELS];
@@ -178,7 +202,14 @@ export async function callWithRetryAndFallback<T>(
           throw err;
         }
 
-        const hasMoreRetriesOnSameModel = attempt < maxAttemptsForThisModel - 1;
+        const upperMsg = message.toUpperCase();
+        const isDailyQuotaError =
+          upperMsg.includes('PER DAY') ||
+          upperMsg.includes('DAILY') ||
+          /RETRY IN \d+H/i.test(message);
+
+        const hasMoreRetriesOnSameModel =
+          !isDailyQuotaError && attempt < maxAttemptsForThisModel - 1;
         if (hasMoreRetriesOnSameModel) {
           const jitter = Math.round(Math.random() * 350);
           const delayMs = baseDelayMs * Math.pow(2, attempt) + jitter;
@@ -195,6 +226,9 @@ export async function callWithRetryAndFallback<T>(
             toModel: models[mIdx + 1],
             reason: message.slice(0, 140),
           });
+          break;
+        } else if (isDailyQuotaError) {
+          break;
         }
       }
     }
@@ -247,6 +281,19 @@ export function formatUserFriendlyGeminiError(err: unknown): {
       retryable: true,
       message:
         'Thời gian phản hồi từ AI quá lâu (Timeout). Nếu bạn đang quét PDF nhiều trang, hãy chọn quét từng trang riêng lẻ (Khuyên dùng) hoặc bấm "Thử quét lại ngay".',
+    };
+  }
+
+  if (
+    (statusCode === 400 || statusCode === 404) &&
+    (upper.includes('UNEXPECTED MODEL NAME') ||
+      (upper.includes('MODEL') && (upper.includes('NOT FOUND') || upper.includes('INVALID'))))
+  ) {
+    return {
+      status: statusCode,
+      retryable: false,
+      message:
+        'Cấu hình tên model Gemini không hợp lệ. Vui lòng xóa biến GEMINI_SCAN_MODELS trong Settings > Secrets (hoặc đặt đúng giá trị không có dấu ngoặc kép: gemini-4-hydrogen,gemini-3.5-flash-lite) rồi thử quét lại.',
     };
   }
 
