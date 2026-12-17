@@ -1820,7 +1820,7 @@ async function createApp() {
         id: `demo-scanned-${Date.now()}`,
         title:
           parsed.title?.trim() ||
-          `Digital Exam Portal – ${fileName?.replace(/\.[^/.]+$/, '') || 'Scanned Test'}`,
+          `Digital Exam Portal Demo – ${fileName?.replace(/\.[^/.]+$/, '') || 'Scanned Test'}`,
         skill,
         durationMinutes:
           typeof parsed.durationMinutes === 'number' && parsed.durationMinutes > 0
@@ -1891,7 +1891,7 @@ async function createApp() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Digital Exam Portal server listening on http://0.0.0.0:${PORT}`);
+    console.log(`Digital Exam Portal Demo server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

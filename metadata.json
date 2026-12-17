@@ -1,6 +1,6 @@
 {
-  "name": "Digital Exam Portal",
-  "description": "Digital Exam Portal — nền tảng thi trực tuyến hai cột với chấm điểm phía máy chủ, trình soạn đề kéo thả trực quan, hệ thống audio Listening và chuyển đề giấy sang đề số hỗ trợ AI.",
+  "name": "Digital Exam Portal Demo",
+  "description": "Digital Exam Portal Demo — nền tảng thi trực tuyến hai cột với chấm điểm phía máy chủ, trình soạn đề kéo thả trực quan, hệ thống audio Listening và chuyển đề giấy sang đề số hỗ trợ AI.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

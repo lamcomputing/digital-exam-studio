@@ -141,7 +141,7 @@ test('resultsToCsv formats valid UTF-8 BOM RFC-4180 CSV with escaped commas/quot
   const csv = resultsToCsv([report]);
   assert.ok(csv.startsWith('\uFEFFReport ID,Candidate Name'));
   assert.ok(csv.includes('"Tran, ""Bao"""'));
-  assert.ok(csv.includes('Digital Exam Portal – Listening (Sample Test)'));
+  assert.ok(csv.includes('Digital Exam Portal Demo – Listening (Sample Test)'));
 });
 
 test('validateImportedExams validates schema and rejects malformed payloads', () => {
@@ -226,7 +226,7 @@ test('parseGeminiJson recovers trailing commas, fences, and unescaped newlines i
 
 test('parseGeminiJson salvages completed questions when response is truncated mid-object', () => {
   const truncated = `{
-    "title": "Digital Exam Portal",
+    "title": "Digital Exam Portal Demo",
     "skill": "reading_writing",
     "parts": [
       {
@@ -238,7 +238,7 @@ test('parseGeminiJson salvages completed questions when response is truncated mi
     truncated
   );
   assert.equal(res.repaired, true);
-  assert.equal(res.data.title, 'Digital Exam Portal');
+  assert.equal(res.data.title, 'Digital Exam Portal Demo');
   assert.equal(res.data.parts[0].questions.length, 2);
   assert.equal(res.data.parts[0].questions[0].number, 1);
 });
