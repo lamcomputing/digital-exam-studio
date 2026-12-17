@@ -210,8 +210,8 @@ export function createBlankExam(skill: ExamSkill = 'reading_writing'): Exam {
     id: `demo-manual-${Date.now()}`,
     title:
       skill === 'listening'
-        ? 'Digital Exam Demo – Listening (Custom)'
-        : 'Digital Exam Demo – Reading and Writing (Custom)',
+        ? 'Digital Exam Portal – Listening (Custom)'
+        : 'Digital Exam Portal – Reading and Writing (Custom)',
     skill,
     durationMinutes: skill === 'listening' ? 35 : 60,
     source: 'manual',

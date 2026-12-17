@@ -3,7 +3,7 @@ import type { Exam } from '../../src/types/exam.ts';
 export const DEFAULT_EXAMS: Exam[] = [
   {
     id: 'demo-exam-rw',
-    title: 'Digital Exam Demo – Reading and Writing',
+    title: 'Digital Exam Portal – Reading and Writing',
     skill: 'reading_writing',
     durationMinutes: 60,
     source: 'builtin',
@@ -410,7 +410,7 @@ export const DEFAULT_EXAMS: Exam[] = [
   },
   {
     id: 'demo-exam-listening',
-    title: 'Digital Exam Demo – Listening (Sample Test)',
+    title: 'Digital Exam Portal – Listening (Sample Test)',
     skill: 'listening',
     durationMinutes: 35,
     source: 'builtin',

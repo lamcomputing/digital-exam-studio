@@ -24,7 +24,7 @@ export function generateSamplePaperExamPng(): string {
   // Header band
   ctx.fillStyle = '#0f172a';
   ctx.font = 'bold 26px Georgia, serif';
-  ctx.fillText('DIGITAL EXAM PORTAL DEMO (PAPER-BASED SAMPLE)', 72, 92);
+  ctx.fillText('DIGITAL EXAM PORTAL (PAPER-BASED SAMPLE)', 72, 92);
 
   ctx.fillStyle = '#334155';
   ctx.font = 'bold 22px Arial, sans-serif';
@@ -188,7 +188,7 @@ export function generateSamplePart7PaperPng(): string {
   // Header
   ctx.fillStyle = '#0f172a';
   ctx.font = 'bold 26px Georgia, serif';
-  ctx.fillText('DIGITAL EXAM PORTAL DEMO (PAPER-BASED SAMPLE)', 68, 86);
+  ctx.fillText('DIGITAL EXAM PORTAL (PAPER-BASED SAMPLE)', 68, 86);
 
   ctx.fillStyle = '#334155';
   ctx.font = 'bold 22px Arial, sans-serif';

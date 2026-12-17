@@ -1,8 +1,8 @@
-# Digital Exam Portal Demo — Full-Stack Online Exam & AI Authoring Platform
+# Digital Exam Portal — Full-Stack Online Exam & AI Authoring Platform
 
-A full-stack demo web application for online language assessments (Reading, Writing, Listening) featuring a distraction-free two-pane exam runner, server-authoritative grading, an interactive WYSIWYG drag-and-drop Exam Builder, native Listening audio upload + AI voice fallback, and AI-assisted paper-to-digital exam digitization.
+A full-stack web application for online language assessments (Reading, Writing, Listening) featuring a distraction-free two-pane exam runner, server-authoritative grading, an interactive WYSIWYG drag-and-drop Exam Builder, native Listening audio upload + AI voice fallback, and AI-assisted paper-to-digital exam digitization.
 
-> **Demo Notice:** This is an independent portfolio and demonstration application for online testing workflows.
+> **Portfolio Showcase:** This is an independent portfolio project demonstrating end-to-end online testing and assessment authoring workflows.
 
 ## Highlights
 
