@@ -25,6 +25,14 @@ import {
 } from '../utils/examLogic';
 import { resolvePartAudioUrl } from '../utils/audioHelper';
 import { startExamAttempt, submitExamAttempt } from '../services/portalApi';
+import {
+  clearExamDraft,
+  getRemainingSec,
+  loadExamDraft,
+  saveExamDraft,
+  type ExamDraft,
+  type SavedNoteItem,
+} from '../utils/examDraft';
 import { APP_BADGE } from '../config/brand';
 import { ListeningAudioBar } from './ListeningAudioBar';
 import { PartRenderer } from './PartRenderer';
@@ -33,14 +41,10 @@ interface ExamPlayerProps {
   exam: Exam;
   guestName: string;
   initialPartIdx?: number;
+  /** Keep unfinished work in this browser (off for admin previews) */
+  saveDraft?: boolean;
   onSubmitComplete: (report: ScoreReport) => void;
   onExit: () => void;
-}
-
-interface SavedNoteItem {
-  id: string;
-  quote: string;
-  partNumber: number;
 }
 
 const FONT_CLASS_MAP: Record<FontScale, string> = {
@@ -82,6 +86,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
   exam,
   guestName,
   initialPartIdx = 0,
+  saveDraft = false,
   onSubmitComplete,
   onExit,
 }) => {
@@ -115,6 +120,14 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
     message: string;
   } | null>(null);
 
+  // Unfinished work found in this browser; the candidate chooses whether to resume it
+  const [pendingDraft, setPendingDraft] = useState<ExamDraft | null>(() =>
+    saveDraft ? loadExamDraft(exam.id, guestName) : null
+  );
+  const [startedAtMs, setStartedAtMs] = useState<number | null>(null);
+  const [draftSaveFailed, setDraftSaveFailed] = useState(false);
+  const isRunning = soundCheckPassed && !pendingDraft;
+
   // Server-authoritative Attempt state
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -131,14 +144,75 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
   const attemptIdRef = useRef<string | null>(attemptId);
   attemptIdRef.current = attemptId;
   const isSubmittingRef = useRef(false);
+  const isSubmittedRef = useRef(false);
 
   const stopSpeech = () => {
     setAudioStopSignal((n) => n + 1);
   };
 
+  useEffect(() => {
+    if (isRunning) setStartedAtMs((prev) => prev ?? Date.now());
+  }, [isRunning]);
+
+  // Save after every change so a reload or crash loses nothing
+  useEffect(() => {
+    if (!saveDraft || !isRunning || startedAtMs === null || isSubmittedRef.current) return;
+    const saved = saveExamDraft(exam.id, guestName, {
+      attemptId,
+      startedAtMs,
+      savedAtMs: Date.now(),
+      currentPartIdx,
+      activeQuestionNumber,
+      answers,
+      flagged,
+      notesText,
+      savedQuotes,
+      audioPlays,
+    });
+    setDraftSaveFailed(!saved);
+  }, [
+    saveDraft,
+    isRunning,
+    startedAtMs,
+    exam.id,
+    guestName,
+    attemptId,
+    currentPartIdx,
+    activeQuestionNumber,
+    answers,
+    flagged,
+    notesText,
+    savedQuotes,
+    audioPlays,
+  ]);
+
+  const handleResumeDraft = () => {
+    if (!pendingDraft) return;
+    const partIdx = exam.parts[pendingDraft.currentPartIdx] ? pendingDraft.currentPartIdx : 0;
+    attemptIdRef.current = pendingDraft.attemptId;
+    setAttemptId(pendingDraft.attemptId);
+    setStartedAtMs(pendingDraft.startedAtMs);
+    setTimeRemainingSec(getRemainingSec(pendingDraft.startedAtMs, exam.durationMinutes));
+    setCurrentPartIdx(partIdx);
+    setActiveQuestionNumber(
+      pendingDraft.activeQuestionNumber ?? exam.parts[partIdx]?.questions[0]?.number ?? null
+    );
+    setAnswers(pendingDraft.answers);
+    setFlagged(pendingDraft.flagged);
+    setNotesText(pendingDraft.notesText);
+    setSavedQuotes(pendingDraft.savedQuotes);
+    setAudioPlays(pendingDraft.audioPlays);
+    setPendingDraft(null);
+  };
+
+  const handleDiscardDraft = () => {
+    clearExamDraft(exam.id, guestName);
+    setPendingDraft(null);
+  };
+
   // Register attempt start time on server as soon as candidate starts the exam
   useEffect(() => {
-    if (!soundCheckPassed || attemptIdRef.current) return;
+    if (!isRunning || attemptIdRef.current) return;
     let active = true;
     startExamAttempt(exam.id, guestName)
       .then((res) => {
@@ -152,7 +226,7 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
     return () => {
       active = false;
     };
-  }, [soundCheckPassed, exam.id, guestName]);
+  }, [isRunning, exam.id, guestName]);
 
   const executeServerSubmit = async () => {
     if (isSubmittingRef.current) return;
@@ -170,6 +244,8 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
         setAttemptId(activeAttemptId);
       }
       const report = await submitExamAttempt(activeAttemptId, answersRef.current);
+      isSubmittedRef.current = true;
+      if (saveDraft) clearExamDraft(exam.id, guestName);
       setShowSubmitModal(false);
       onSubmitComplete(report);
     } catch (err: unknown) {
@@ -186,19 +262,19 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
   };
 
   useEffect(() => {
-    if (!soundCheckPassed) return;
-    const interval = window.setInterval(() => {
-      setTimeRemainingSec((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(interval);
-          void executeServerSubmit();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    if (!isRunning || startedAtMs === null) return;
+    // Derived from the start time, so background tabs and reloads cannot stretch the exam
+    const tick = () => {
+      const remaining = getRemainingSec(startedAtMs, exam.durationMinutes);
+      setTimeRemainingSec(remaining);
+      if (remaining <= 0) {
+        window.clearInterval(interval);
+        void executeServerSubmit();
+      }
+    };
+    const interval = window.setInterval(tick, 1000);
     return () => window.clearInterval(interval);
-  }, [soundCheckPassed, exam.id, guestName]);
+  }, [isRunning, startedAtMs, exam.id, exam.durationMinutes, guestName]);
 
   const currentPart = exam.parts[currentPartIdx];
 
@@ -280,6 +356,55 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
       scrollToQuestion(target.questionNumber);
     }
   };
+
+  if (pendingDraft) {
+    const savedAnswerCount = allQuestions.filter((q) =>
+      Boolean((pendingDraft.answers[q.id] || '').trim())
+    ).length;
+    const remainingSec = getRemainingSec(pendingDraft.startedAtMs, exam.durationMinutes);
+    return (
+      <div className="min-h-screen flex flex-col portal-canvas portal-theme-default">
+        <div className="portal-ribbon shrink-0" />
+        <main className="flex-1 flex items-center justify-center p-4">
+          <div
+            data-testid="resume-draft"
+            className="portal-surface border rounded-xl max-w-md w-full p-6 portal-card space-y-5"
+          >
+            <div className="space-y-1.5">
+              <h1 className="font-display text-lg font-extrabold">Bạn có bài đang làm dở</h1>
+              <p className="text-sm">{exam.title}</p>
+              <p className="text-sm portal-muted">
+                Thí sinh {guestName}, bắt đầu lúc{' '}
+                {new Date(pendingDraft.startedAtMs).toLocaleString('vi-VN')}. Đã trả lời{' '}
+                {savedAnswerCount}/{allQuestions.length} câu.
+              </p>
+              <p className="text-sm font-semibold">
+                {remainingSec > 0
+                  ? `Thời gian còn lại: ${formatMinuteCountdown(remainingSec)}`
+                  : 'Đã hết giờ. Nếu tiếp tục, bài đã lưu sẽ được nộp ngay.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={handleDiscardDraft}
+                className="px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-display font-bold text-slate-700 cursor-pointer"
+              >
+                Xóa bài này và làm lại
+              </button>
+              <button
+                type="button"
+                onClick={handleResumeDraft}
+                className="px-4 py-2 rounded-lg bg-[#4338CA] hover:bg-[#3730A3] text-white font-display font-bold text-xs cursor-pointer"
+              >
+                {remainingSec > 0 ? 'Tiếp tục làm bài' : 'Nộp bài đã lưu'}
+              </button>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   // Listening Sound Check Gate Screen
   if (exam.skill === 'listening' && !soundCheckPassed) {
@@ -596,6 +721,12 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
           />
         )}
       </section>
+
+      {draftSaveFailed && (
+        <div role="alert" className="shrink-0 px-4 py-2 text-xs font-semibold bg-amber-100 text-amber-950">
+          Trình duyệt không lưu tạm được bài làm. Đừng tải lại hoặc đóng trang trước khi nộp bài.
+        </div>
+      )}
 
       {audioBanner && (
         <div
@@ -982,8 +1113,9 @@ export const ExamPlayer: React.FC<ExamPlayerProps> = ({
                 Thoát khỏi phòng thi?
               </h2>
               <p className="text-xs text-slate-600">
-                Bài làm hiện tại ({answeredCount}/{allQuestions.length} câu) sẽ không được lưu nếu
-                bạn thoát ngay.
+                {saveDraft && !draftSaveFailed
+                  ? `Bài làm (${answeredCount}/${allQuestions.length} câu) được giữ trên máy này trong 24 giờ. Đồng hồ vẫn chạy; để làm tiếp, hãy nhập đúng họ tên và mở lại đề.`
+                  : `Bài làm hiện tại (${answeredCount}/${allQuestions.length} câu) sẽ không được lưu nếu bạn thoát ngay.`}
               </p>
             </div>
 

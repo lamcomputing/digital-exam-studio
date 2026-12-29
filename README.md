@@ -35,6 +35,7 @@ Copy `.env.example` to `.env` (or configure via your hosting platform's Secrets 
 | `SESSION_SECRET` | Recommended with `ADMIN_PASSWORD` | Secret key used to sign 8-hour Admin HMAC session tokens. |
 | `GEMINI_API_KEY` | Optional (required for AI Scan & Gemini TTS) | Server-side Gemini API key for paper digitization and fallback speech generation. |
 | `GEMINI_SCAN_MODELS` | Optional | Comma-separated failover model chain for Vision scan. |
+| `EXAM_ROOM_RATE_LIMIT` | Optional | Max exam starts, submissions and report lookups (each) per IP per 15 minutes. Defaults to `300`, since an exam room usually shares one IP. |
 | `PORT` | Optional | Listening port (defaults to `3000`). |
 
 ## Requirements & Scripts
