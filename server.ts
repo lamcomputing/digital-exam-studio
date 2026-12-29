@@ -24,6 +24,7 @@ import {
   saveAudioBufferAtomic,
   validateAudioUpload,
 } from './server/audio.ts';
+import { StoreUnavailableError, createJsonFileStore } from './server/store.ts';
 import {
   applyTeacherWritingGrades,
   canPublishExam,
@@ -84,67 +85,36 @@ interface StoreData {
   attempts: ExamAttempt[];
 }
 
-function readStore(): StoreData {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+const portalStore = createJsonFileStore<StoreData>({
+  filePath: STORE_FILE,
+  createInitial: () => ({
+    exams: DEFAULT_EXAMS.map((ex) => normalizeExamAnswerSources(ex)),
+    results: [],
+    attempts: [],
+  }),
+  parse: (raw) => {
+    const parsed = raw as Partial<StoreData> | null;
+    if (!parsed || !Array.isArray(parsed.exams)) {
+      throw new Error('portal-store.json does not have the expected structure');
     }
-    if (!fs.existsSync(STORE_FILE)) {
-      const initial: StoreData = {
-        exams: DEFAULT_EXAMS.map((ex) => normalizeExamAnswerSources(ex)),
-        results: [],
-        attempts: [],
-      };
-      fs.writeFileSync(STORE_FILE, JSON.stringify(initial, null, 2), 'utf-8');
-      return initial;
-    }
-    const raw = fs.readFileSync(STORE_FILE, 'utf-8');
-    const parsed = JSON.parse(raw) as Partial<StoreData>;
-    const rawExams =
-      Array.isArray(parsed.exams) && parsed.exams.length > 0 ? parsed.exams : DEFAULT_EXAMS;
-    const exams = rawExams.map((ex) => normalizeExamAnswerSources(ex));
-    const results = Array.isArray(parsed.results) ? parsed.results : [];
-    const attempts = Array.isArray(parsed.attempts) ? parsed.attempts : [];
-    return { exams, results, attempts };
-  } catch {
+    const rawExams = parsed.exams.length > 0 ? parsed.exams : DEFAULT_EXAMS;
     return {
-      exams: DEFAULT_EXAMS.map((ex) => normalizeExamAnswerSources(ex)),
-      results: [],
-      attempts: [],
+      exams: rawExams.map((ex) => normalizeExamAnswerSources(ex)),
+      results: Array.isArray(parsed.results) ? parsed.results : [],
+      attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
     };
-  }
-}
+  },
+});
+const readStore = portalStore.read;
+const mutateStore = portalStore.mutate;
 
-function writeStoreAtomic(store: StoreData): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  const tmpFile = `${STORE_FILE}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  try {
-    fs.writeFileSync(tmpFile, JSON.stringify(store, null, 2), 'utf-8');
-    fs.renameSync(tmpFile, STORE_FILE);
-  } catch (err) {
-    try {
-      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-    } catch {
-      // Ignore cleanup errors
-    }
-    throw err;
-  }
-}
-
-let storeMutationQueue: Promise<unknown> = Promise.resolve();
-
-function mutateStore<T>(mutator: (store: StoreData) => T): Promise<T> {
-  const next = storeMutationQueue.then(() => {
-    const store = readStore();
-    const result = mutator(store);
-    writeStoreAtomic(store);
-    return result;
-  });
-  // Keep queue chain alive even if an individual mutation rejects
-  storeMutationQueue = next.catch(() => {});
-  return next;
+/** Express 4 does not catch rejected async handlers; forward them to the error handler. */
+function asyncRoute(
+  handler: (req: express.Request, res: express.Response) => Promise<void>
+): express.RequestHandler {
+  return (req, res, next) => {
+    handler(req, res).catch(next);
+  };
 }
 
 const SCAN_RESPONSE_SCHEMA = {
@@ -411,18 +381,12 @@ const ttsRateLimiter = createLoginRateLimiter({
   maxAttempts: 40,
   windowMs: 15 * 60 * 1000, // 40 TTS generations / 15 min per IP
 });
-const attemptStartRateLimiter = createLoginRateLimiter({
-  maxAttempts: 20,
-  windowMs: 15 * 60 * 1000, // 20 exam starts / 15 min per IP
-});
-const attemptSubmitRateLimiter = createLoginRateLimiter({
-  maxAttempts: 30,
-  windowMs: 15 * 60 * 1000, // 30 exam submissions / 15 min per IP
-});
-const attemptReportRateLimiter = createLoginRateLimiter({
-  maxAttempts: 60,
-  windowMs: 15 * 60 * 1000, // 60 report lookups / 15 min per IP
-});
+// A whole exam room usually shares one public IP, so candidate limits are sized per room.
+const EXAM_ROOM_RATE_LIMIT = Math.max(1, Math.floor(Number(process.env.EXAM_ROOM_RATE_LIMIT)) || 300);
+const examRoomLimit = { maxAttempts: EXAM_ROOM_RATE_LIMIT, windowMs: 15 * 60 * 1000 };
+const attemptStartRateLimiter = createLoginRateLimiter(examRoomLimit);
+const attemptSubmitRateLimiter = createLoginRateLimiter(examRoomLimit);
+const attemptReportRateLimiter = createLoginRateLimiter(examRoomLimit);
 
 const GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 let cachedTtsClientKey = '';
@@ -585,7 +549,7 @@ async function createApp() {
     res.json({ exams: store.exams });
   });
 
-  app.post('/api/exams', requireAdmin, async (req, res) => {
+  app.post('/api/exams', requireAdmin, asyncRoute(async (req, res) => {
     const validation = validateImportedExams(req.body);
     if (!validation.ok) {
       res.status(400).json({ error: validation.error });
@@ -643,9 +607,9 @@ async function createApp() {
     });
 
     res.status(201).json({ exams: updatedExams, added: incoming });
-  });
+  }));
 
-  app.delete('/api/exams/:id', requireAdmin, async (req, res) => {
+  app.delete('/api/exams/:id', requireAdmin, asyncRoute(async (req, res) => {
     const { id } = req.params;
     const outcome = await mutateStore<
       { ok: true; exams: Exam[] } | { ok: false; status: number; error: string }
@@ -666,7 +630,7 @@ async function createApp() {
       return;
     }
     res.json({ exams: outcome.exams });
-  });
+  }));
 
   // Admin Results list (protected; client-submitted POST /api/results has been removed)
   app.get('/api/results', requireAdmin, (_req, res) => {
@@ -675,7 +639,7 @@ async function createApp() {
   });
 
   // Admin Writing grading: saves teacher scores and feedback into an existing ScoreReport
-  app.patch('/api/admin/results/:id/writing', requireAdmin, async (req, res) => {
+  app.patch('/api/admin/results/:id/writing', requireAdmin, asyncRoute(async (req, res) => {
     const reportId = typeof req.params.id === 'string' ? req.params.id.trim() : '';
     if (!reportId) {
       res.status(400).json({ error: 'Thiếu mã báo cáo kết quả.' });
@@ -704,7 +668,7 @@ async function createApp() {
     }
 
     res.json({ report: outcome.report, results: outcome.results });
-  });
+  }));
 
   // Public candidate report lookup by attemptId (always sanitized via sanitizeReportForCandidate)
   app.get('/api/attempts/:attemptId/report', (req, res) => {
@@ -746,7 +710,7 @@ async function createApp() {
   });
 
   // Server-Authoritative Exam Attempt Start & Grading
-  app.post('/api/attempts/start', async (req, res) => {
+  app.post('/api/attempts/start', asyncRoute(async (req, res) => {
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
     const startRate = attemptStartRateLimiter.check(clientIp);
     if (!startRate.allowed) {
@@ -802,9 +766,9 @@ async function createApp() {
       startedAt: new Date(outcome.attempt.startedAtMs).toISOString(),
       durationMinutes: outcome.attempt.durationMinutes,
     });
-  });
+  }));
 
-  app.post('/api/attempts/submit', async (req, res) => {
+  app.post('/api/attempts/submit', asyncRoute(async (req, res) => {
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
     const submitRate = attemptSubmitRateLimiter.check(clientIp);
     if (!submitRate.allowed) {
@@ -889,7 +853,7 @@ async function createApp() {
     }
 
     res.status(outcome.status).json({ report: outcome.report });
-  });
+  }));
 
   // Serve uploaded & cached Listening audio files with Range support (essential for iOS/Android <audio>)
   app.get('/uploads/:filename', (req, res) => {
@@ -962,7 +926,7 @@ async function createApp() {
   );
 
   // Gemini TTS Fallback for Listening parts on mobile devices without Web Speech API
-  app.post('/api/tts', async (req, res) => {
+  app.post('/api/tts', asyncRoute(async (req, res) => {
     const isAdmin = isRequestAdminAuthenticated(req);
     const examId = typeof req.body?.examId === 'string' ? req.body.examId.trim() : '';
     const partNumber =
@@ -1108,7 +1072,7 @@ async function createApp() {
         error: `${formatted.message} Không thể tạo tệp âm thanh cho phần nghe này.`,
       });
     }
-  });
+  }));
 
   // Gemini Vision Scan Endpoint (Admin-only)
   app.post('/api/scan-exam', requireAdmin, async (req, res) => {
@@ -1864,6 +1828,31 @@ async function createApp() {
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint không tồn tại.' });
   });
+
+  // JSON errors for the API (after all API routes)
+  app.use(
+    '/api',
+    (err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+      if (res.headersSent) {
+        next(err);
+        return;
+      }
+      if (err instanceof StoreUnavailableError) {
+        res.status(503).json({
+          error:
+            'Dữ liệu trên máy chủ đang gặp sự cố và đã được giữ nguyên để khôi phục. Vui lòng báo quản trị viên.',
+        });
+        return;
+      }
+      const status = (err as { status?: unknown } | null)?.status;
+      if (typeof status === 'number' && status >= 400 && status < 500) {
+        res.status(status).json({ error: 'Yêu cầu không hợp lệ hoặc quá lớn.' });
+        return;
+      }
+      console.error('[api] Unhandled error:', err);
+      res.status(500).json({ error: 'Máy chủ gặp lỗi. Vui lòng thử lại.' });
+    }
+  );
 
   // Mount Vite middleware in development or static dist in production
   const isProd = process.env.NODE_ENV === 'production';

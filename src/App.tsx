@@ -178,6 +178,7 @@ export default function App() {
         exam={activeExam}
         guestName={userName}
         initialPartIdx={initialPartIdx}
+        saveDraft={userRole !== 'admin'}
         onSubmitComplete={handleSubmitComplete}
         onExit={() => setScreen(userRole === 'admin' ? 'admin' : 'guest_home')}
       />
